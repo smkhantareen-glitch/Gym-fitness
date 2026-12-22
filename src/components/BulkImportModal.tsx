@@ -306,10 +306,10 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+        <div className="hairline-b flex items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
             <div>
@@ -340,8 +340,8 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
           {/* STEP 1: UPLOAD */}
           {step === 'upload' && (
             <div className="space-y-5">
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-10 text-center transition hover:border-indigo-500 dark:border-slate-700 dark:bg-slate-800/40">
-                <Upload className="mb-3 h-10 w-10 text-indigo-500" />
+              <label className="surface-elevated flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-zinc-300 p-10 text-center transition hover:border-amber-500/60 dark:border-white/15">
+                <Upload className="mb-3 h-10 w-10 text-amber-500" />
                 <span className="text-sm font-semibold text-slate-900 dark:text-white">
                   Click to upload Excel (.xlsx, .xls) or CSV (.csv)
                 </span>
@@ -555,9 +555,9 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
             <button
               type="button"
               onClick={() => void handleBuildPreview()}
-              className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="btn-brand rounded-xl px-5 py-2 text-xs font-bold"
             >
-              Check Duplicates & Preview →
+              Check Duplicates &amp; Preview →
             </button>
           )}
 

@@ -12,12 +12,16 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import {
+  RevenueCheckinTrendChart,
+  SectionBreakdownChart,
+} from '@/components/AnalyticsCharts';
+import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { fetchDashboardStats, type DashboardStats } from '@/services/dataService';
 import { formatCurrency, formatDateShort } from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
-import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
+import { fetchDashboardStats, type DashboardStats } from '@/services/dataService';
 
 export type NavTab =
   | 'dashboard'
@@ -57,13 +61,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
 
   if (loading || !stats) {
     return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((n) => (
-          <div
-            key={n}
-            className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-          />
-        ))}
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="surface-card shimmer-card h-32 rounded-2xl p-5" />
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="surface-card shimmer-card h-20 rounded-2xl" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="surface-card shimmer-card h-72 rounded-2xl lg:col-span-7" />
+          <div className="surface-card shimmer-card h-72 rounded-2xl lg:col-span-5" />
+        </div>
       </div>
     );
   }
@@ -74,18 +86,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title="Active Members"
-          value={String(stats.activeMembers)}
+          value={stats.activeMembers.toLocaleString()}
           subtitle={`${stats.totalMembers} total • ${stats.dueSoonMembers} expiring in 7d`}
           icon={Users}
-          accent="text-indigo-500 bg-indigo-500/10"
+          accent="text-amber-500 bg-amber-500/12 border border-amber-500/20"
           onClick={() => onNavigate('members')}
         />
         <KpiCard
           title="Today's Check-Ins"
-          value={String(stats.todayCheckins)}
-          subtitle="Offline-first manual desk log"
+          value={stats.todayCheckins.toLocaleString()}
+          subtitle="Instant offline-ready front desk"
           icon={UserCheck}
-          accent="text-emerald-500 bg-emerald-500/10"
+          accent="text-emerald-500 bg-emerald-500/12 border border-emerald-500/20"
           onClick={() => onNavigate('attendance')}
         />
         <KpiCard
@@ -93,7 +105,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           value={formatCurrency(stats.monthlyFeeRevenue + stats.monthlyPosRevenue, cur)}
           subtitle={`Fees ${formatCurrency(stats.monthlyFeeRevenue, cur)} + POS ${formatCurrency(stats.monthlyPosRevenue, cur)}`}
           icon={TrendingUp}
-          accent="text-sky-500 bg-sky-500/10"
+          accent="text-sky-400 bg-sky-500/12 border border-sky-500/20"
           onClick={() => onNavigate(isOwner ? 'expenses' : 'plans')}
         />
         <KpiCard
@@ -101,7 +113,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           value={formatCurrency(stats.totalDueAmount, cur)}
           subtitle={`${stats.expiredMembers} expired • ${stats.frozenMembers} frozen`}
           icon={AlertTriangle}
-          accent="text-rose-500 bg-rose-500/10"
+          accent="text-red-500 bg-red-500/12 border border-red-500/20"
           onClick={() => onNavigate('members')}
         />
       </div>
@@ -111,38 +123,52 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <button
           type="button"
           onClick={() => onNavigate('attendance')}
-          className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-500/50 dark:border-slate-800 dark:bg-slate-900"
+          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
-          <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-          <div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white">Fast Check-In</div>
-            <div className="text-[11px] text-slate-500">&lt;200ms offline search</div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-500">
+            <CheckCircle2 className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+              Fast Check-In
+            </div>
+            <div className="truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+              Instant offline search
+            </div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('plans')}
-          className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-500/50 dark:border-slate-800 dark:bg-slate-900"
+          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
-          <Banknote className="h-5 w-5 text-indigo-500" />
-          <div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white">Plans & Fees</div>
-            <div className="text-[11px] text-slate-500">Renewals & receipts</div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-500">
+            <Banknote className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+              Plans &amp; Fees
+            </div>
+            <div className="truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+              Renewals &amp; receipts
+            </div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('lockers')}
-          className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-500/50 dark:border-slate-800 dark:bg-slate-900"
+          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
-          <KeyRound className="h-5 w-5 text-amber-500" />
-          <div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-400">
+            <KeyRound className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="tnum text-xs font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               Lockers ({stats.assignedLockers}/{stats.totalLockers})
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
               {stats.totalLockers === 0
                 ? 'No lockers yet — add lockers'
                 : `${stats.availableLockers} available${
@@ -155,12 +181,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <button
           type="button"
           onClick={() => onNavigate('pos')}
-          className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-500/50 dark:border-slate-800 dark:bg-slate-900"
+          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
-          <Package className="h-5 w-5 text-rose-500" />
-          <div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white">Supplements POS</div>
-            <div className="text-[11px] text-slate-500">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/12 text-red-500">
+            <Package className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+              Supplements POS
+            </div>
+            <div className="tnum truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
               {stats.totalProducts === 0
                 ? 'No products yet — add items'
                 : stats.lowStockCount > 0
@@ -171,28 +201,43 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         </button>
       </div>
 
+      {/* Analytics Charts Row */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <RevenueCheckinTrendChart data={stats.dailyTrend} currency={cur} />
+        </div>
+        <div className="lg:col-span-5">
+          <SectionBreakdownChart data={stats.sectionBreakdown} currency={cur} />
+        </div>
+      </div>
+
       {/* Actionable Due & Expiring Soon List with One-Click WhatsApp Reminders */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+      <div className="surface-card rounded-2xl">
+        <div className="hairline-b flex flex-wrap items-center justify-between gap-2 px-5 py-4">
           <div className="flex items-center gap-2">
             <CalendarClock className="h-4 w-4 text-amber-500" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Fee Dues & Renewal Alerts — One-Click WhatsApp Follow-Up
+            <h2 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+              Fee Dues &amp; Renewal Alerts
             </h2>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1">
-              <Snowflake className="h-3.5 w-3.5 text-sky-400" /> {stats.frozenMembers} Frozen
-            </span>
-          </div>
+          <span className="tnum inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
+            <Snowflake className="h-3.5 w-3.5 text-sky-400" /> {stats.frozenMembers} Frozen
+          </span>
         </div>
 
         {stats.dueAlertMembers.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
-            All members are paid up and active!
+          <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+            <CheckCircle2 className="mb-2 h-8 w-8 text-emerald-500/80" />
+            <div className="text-xs font-semibold text-zinc-800 dark:text-[#F4F4F5]">
+              All clear — no pending dues or urgent renewals
+            </div>
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+              Members with overdue fees or expiring memberships will appear here for one-click
+              WhatsApp follow-up.
+            </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
             {stats.dueAlertMembers.map((m) => {
               const waUrl = buildWhatsAppUrl(
                 m.phone,
@@ -202,24 +247,26 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
               return (
                 <div
                   key={m.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-zinc-50 dark:hover:bg-[#18181B]"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-white">
+                      <span className="text-sm font-semibold text-zinc-900 dark:text-[#F4F4F5]">
                         {m.full_name}
                       </span>
-                      <span className="font-mono text-xs text-slate-500">{m.member_code}</span>
+                      <span className="tnum font-mono text-xs text-zinc-500 dark:text-[#A1A1AA]">
+                        {m.member_code}
+                      </span>
                       <SectionBadge section={m.section} />
                       <MemberStatusBadge member={m} />
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-500">
+                    <div className="tnum mt-0.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
                       {m.phone} • Valid until {formatDateShort(m.end_date)}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
                     {m.due_amount > 0 && (
-                      <span className="rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                      <span className="tnum rounded-lg border border-red-500/25 bg-red-500/12 px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-400">
                         Due: {formatCurrency(m.due_amount, cur)}
                       </span>
                     )}
@@ -254,12 +301,12 @@ const KpiCard: React.FC<{
   <button
     type="button"
     onClick={onClick}
-    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-indigo-500/50 dark:border-slate-800 dark:bg-slate-900"
+    className="surface-card flex flex-col justify-between rounded-2xl p-5 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
   >
     <div className="flex w-full items-start justify-between gap-3">
       <div>
-        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{title}</div>
-        <div className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+        <div className="text-xs font-medium text-zinc-500 dark:text-[#A1A1AA]">{title}</div>
+        <div className="tnum mt-1.5 text-2xl font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
           {value}
         </div>
       </div>
@@ -267,6 +314,6 @@ const KpiCard: React.FC<{
         <Icon className="h-5 w-5" />
       </div>
     </div>
-    <div className="mt-3 text-xs text-slate-500 dark:text-slate-400">{subtitle}</div>
+    <div className="tnum mt-3 text-xs text-zinc-500 dark:text-[#A1A1AA]">{subtitle}</div>
   </button>
 );

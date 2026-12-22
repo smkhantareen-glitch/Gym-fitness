@@ -51,15 +51,13 @@ const NAV_ITEMS: NavItem[] = [
 
 export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, children }) => {
   const { profile, isOwner, activeSection, setActiveSection, signOut, isDemoMode } = useAuth();
-  const { branding, theme, toggleTheme } = useBranding();
+  const { branding, accentColor, accentFg, theme, toggleTheme } = useBranding();
   const { isOnline, isSyncing, pendingCount, failedCount, triggerSyncNow } = useSync();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const visibleNav = NAV_ITEMS.filter((item) => !item.ownerOnly || isOwner);
   const totalQueued = pendingCount + failedCount;
-
-  const currentTabTitle =
-    visibleNav.find((n) => n.id === activeTab)?.label || 'Dashboard';
+  const currentTabTitle = visibleNav.find((n) => n.id === activeTab)?.label || 'Dashboard';
 
   const handleNavClick = (id: NavTab) => {
     onSelectTab(id);
@@ -67,11 +65,13 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
+    <div className="surface-canvas flex min-h-screen text-zinc-900 dark:text-[#F4F4F5]">
+      {/* Desktop Obsidian Sidebar */}
+      <aside className="hairline-r hidden w-64 shrink-0 flex-col bg-white dark:bg-[#111114] lg:flex">
         <SidebarContent
           branding={branding}
+          accentColor={accentColor}
+          accentFg={accentFg}
           visibleNav={visibleNav}
           activeTab={activeTab}
           onSelect={handleNavClick}
@@ -85,19 +85,22 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl dark:bg-slate-900">
+          <aside className="hairline-r relative z-10 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl dark:bg-[#111114]">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="absolute top-3 right-3 rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="absolute top-3.5 right-3.5 rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 dark:hover:bg-[#18181B] dark:hover:text-zinc-100"
+              aria-label="Close menu"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
             <SidebarContent
               branding={branding}
+              accentColor={accentColor}
+              accentFg={accentFg}
               visibleNav={visibleNav}
               activeTab={activeTab}
               onSelect={handleNavClick}
@@ -112,23 +115,23 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 lg:px-6">
+        <header className="hairline-b sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 bg-white/85 px-4 py-3 backdrop-blur-md dark:bg-[#09090B]/85 lg:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+              className="hairline-border rounded-xl p-2 text-zinc-600 transition hover:bg-zinc-100 dark:bg-[#111114] dark:text-zinc-300 dark:hover:bg-[#18181B] lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div>
-              <h1 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+              <h1 className="text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                 {currentTabTitle}
               </h1>
               {isDemoMode && (
-                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                  Local IndexedDB Preview (Set .env for live Supabase)
+                <span className="text-[10px] font-medium text-amber-500">
+                  Local Preview Mode (Set .env for live Supabase)
                 </span>
               )}
             </div>
@@ -137,7 +140,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
           <div className="flex flex-wrap items-center gap-2">
             {/* Owner Section Switcher OR Staff Locked Section Badge */}
             {isOwner ? (
-              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+              <div className="hairline-border flex items-center rounded-xl bg-zinc-100 p-0.5 dark:bg-[#111114]">
                 {(
                   [
                     ['all', 'All'],
@@ -145,26 +148,36 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
                     ['boxing', 'Boxing'],
                     ['karate', 'Karate'],
                   ] as Array<[SectionFilter, string]>
-                ).map(([sec, label]) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => setActiveSection(sec)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                      activeSection === sec
-                        ? 'text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                    }`}
-                    style={
-                      activeSection === sec ? { backgroundColor: branding.primary_color } : undefined
-                    }
-                  >
-                    {label}
-                  </button>
-                ))}
+                ).map(([sec, label]) => {
+                  const active = activeSection === sec;
+                  const dotColor = sec === 'all' ? undefined : SECTION_META[sec].colorHex;
+                  return (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setActiveSection(sec)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-tight transition ${
+                        active
+                          ? 'shadow-xs'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                      }`}
+                      style={
+                        active ? { backgroundColor: accentColor, color: accentFg } : undefined
+                      }
+                    >
+                      {dotColor && !active && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: dotColor }}
+                        />
+                      )}
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-300">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
                 <Lock className="h-3.5 w-3.5" />
                 {activeSection !== 'all' ? SECTION_META[activeSection].label : 'Locked'}
               </span>
@@ -179,14 +192,14 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
                   ? totalQueued > 0
                     ? `${totalQueued} actions queued — click to sync now`
                     : 'Online & synced — click to refresh cache'
-                  : 'Offline — actions safely queued in IndexedDB'
+                  : 'Offline — actions safely queued locally'
               }
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                 !isOnline
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                  ? 'border-amber-500/30 bg-amber-500/12 text-amber-600 dark:text-amber-400'
                   : totalQueued > 0
-                    ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-                    : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    ? 'border-amber-500/30 bg-amber-500/12 text-amber-600 dark:text-amber-300'
+                    : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
               }`}
             >
               {isSyncing ? (
@@ -196,16 +209,10 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
               ) : (
                 <CloudOff className="h-3.5 w-3.5" />
               )}
-              <span>
-                {!isOnline
-                  ? 'Offline'
-                  : isSyncing
-                    ? 'Syncing...'
-                    : 'Online'}
-              </span>
+              <span>{!isOnline ? 'Offline' : isSyncing ? 'Syncing' : 'Online'}</span>
               {totalQueued > 0 && (
-                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
-                  {totalQueued} queued
+                <span className="tnum rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-[#09090B]">
+                  {totalQueued}
                 </span>
               )}
             </button>
@@ -214,7 +221,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
             <button
               type="button"
               onClick={toggleTheme}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="hairline-border rounded-xl bg-white p-2 text-zinc-600 transition hover:bg-zinc-100 dark:bg-[#111114] dark:text-[#A1A1AA] dark:hover:bg-[#18181B] dark:hover:text-[#F4F4F5]"
               aria-label="Toggle theme"
               title="Toggle Dark / Light Theme"
             >
@@ -224,10 +231,12 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
         </header>
 
         {/* Main Scrollable Content */}
-        <main className="flex-1 p-4 pb-20 lg:p-6 lg:pb-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-20 lg:p-6 lg:pb-8">
+          {children}
+        </main>
 
-        {/* Mobile Bottom Quick Nav (Android APK friendly) */}
-        <nav className="fixed right-0 bottom-0 left-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 py-1.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
+        {/* Mobile Bottom Quick Nav */}
+        <nav className="hairline-t fixed right-0 bottom-0 left-0 z-30 flex items-center justify-around bg-white/95 py-1.5 backdrop-blur-md dark:bg-[#111114]/95 lg:hidden">
           {visibleNav.slice(0, 5).map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -236,9 +245,10 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold ${
-                  active ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400'
+                className={`flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                  active ? '' : 'text-zinc-500 dark:text-[#A1A1AA]'
                 }`}
+                style={active ? { color: accentColor } : undefined}
               >
                 <Icon className="h-5 w-5" />
                 <span>{item.label.split(' ')[0]}</span>
@@ -253,34 +263,43 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
 
 const SidebarContent: React.FC<{
   branding: ReturnType<typeof useBranding>['branding'];
+  accentColor: string;
+  accentFg: string;
   visibleNav: NavItem[];
   activeTab: NavTab;
   onSelect: (id: NavTab) => void;
   profile: ReturnType<typeof useAuth>['profile'];
   isOwner: boolean;
   onSignOut: () => Promise<void>;
-}> = ({ branding, visibleNav, activeTab, onSelect, profile, isOwner, onSignOut }) => (
+}> = ({ branding, accentColor, accentFg, visibleNav, activeTab, onSelect, profile, isOwner, onSignOut }) => (
   <>
-    <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+    <div className="hairline-b flex items-center gap-3 px-5 py-4">
       <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
-        style={{ backgroundColor: branding.primary_color }}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs"
+        style={{ backgroundColor: accentColor, color: accentFg }}
       >
         {branding.logo_url ? (
           <img
             src={branding.logo_url}
             alt={branding.gym_name}
-            className="h-8 w-8 rounded-lg object-contain"
+            className="h-7 w-7 rounded-lg object-contain"
           />
         ) : (
           <Dumbbell className="h-5 w-5" />
         )}
       </div>
       <div className="min-w-0">
-        <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+        <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
           {branding.gym_name}
         </div>
-        <div className="text-[11px] text-slate-500">Gym • Boxing • Karate</div>
+        <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Gym
+          <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+          Boxing
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          Karate
+        </div>
       </div>
     </div>
 
@@ -293,12 +312,12 @@ const SidebarContent: React.FC<{
             key={item.id}
             type="button"
             onClick={() => onSelect(item.id)}
-            className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+            className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold tracking-tight transition ${
               active
-                ? 'text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                ? 'shadow-xs'
+                : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:bg-[#18181B] dark:hover:text-[#F4F4F5]'
             }`}
-            style={active ? { backgroundColor: branding.primary_color } : undefined}
+            style={active ? { backgroundColor: accentColor, color: accentFg } : undefined}
           >
             <Icon className="h-4 w-4 shrink-0" />
             <span>{item.label}</span>
@@ -307,12 +326,12 @@ const SidebarContent: React.FC<{
       })}
     </nav>
 
-    <div className="border-t border-slate-200 p-4 dark:border-slate-800">
-      <div className="mb-3 rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
-        <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+    <div className="hairline-t p-4">
+      <div className="surface-elevated mb-3 rounded-xl p-3">
+        <div className="truncate text-xs font-semibold text-zinc-900 dark:text-[#F4F4F5]">
           {profile?.full_name || profile?.email}
         </div>
-        <div className="mt-0.5 text-[11px] text-slate-500">
+        <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
           {isOwner
             ? 'Owner • All 3 Sections'
             : `Staff • ${profile?.assigned_section?.toUpperCase() || ''} Only`}
@@ -321,7 +340,7 @@ const SidebarContent: React.FC<{
       <button
         type="button"
         onClick={() => void onSignOut()}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 transition hover:bg-rose-500/10 hover:text-rose-500 dark:border-slate-700 dark:text-slate-300"
+        className="hairline-border flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold text-zinc-600 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-500 dark:text-[#A1A1AA]"
       >
         <LogOut className="h-3.5 w-3.5" />
         Sign Out

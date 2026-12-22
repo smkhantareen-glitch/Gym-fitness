@@ -1110,6 +1110,21 @@ export async function saveBrandingSettings(settings: BrandingSettings): Promise<
 // ============================================================================
 // DASHBOARD OVERVIEW STATS
 // ============================================================================
+export interface DailyTrendPoint {
+  date: string;
+  label: string;
+  revenue: number;
+  checkins: number;
+}
+
+export interface SectionBreakdownPoint {
+  section: Section;
+  name: string;
+  members: number;
+  revenue: number;
+  color: string;
+}
+
 export interface DashboardStats {
   totalMembers: number;
   activeMembers: number;
@@ -1127,6 +1142,31 @@ export interface DashboardStats {
   maintenanceLockers: number;
   totalLockers: number;
   dueAlertMembers: Member[];
+  dailyTrend: DailyTrendPoint[];
+  sectionBreakdown: SectionBreakdownPoint[];
+}
+
+async function fetchRecentAttendanceForTrend(
+  section: SectionFilter,
+  sinceISO: string
+): Promise<AttendanceRecord[]> {
+  if (canUseRemote() && supabase) {
+    let q = supabase
+      .from('attendance')
+      .select('id, member_id, section, check_in_date, checked_in_at, status_snapshot, due_snapshot, client_sync_id')
+      .gte('check_in_date', sinceISO)
+      .order('check_in_date', { ascending: true })
+      .limit(2000);
+    if (section !== 'all') q = q.eq('section', section);
+    const { data, error } = await q;
+    if (!error && data) {
+      return data as AttendanceRecord[];
+    }
+  }
+  const all = await db.attendance.toArray();
+  return all.filter(
+    (a) => a.check_in_date >= sinceISO && (section === 'all' || a.section === section)
+  );
 }
 
 async function fetchLiveMembersForStats(section: SectionFilter): Promise<Member[]> {
@@ -1170,10 +1210,12 @@ async function fetchLiveMembersForStats(section: SectionFilter): Promise<Member[
 export async function fetchDashboardStats(section: SectionFilter): Promise<DashboardStats> {
   const today = todayISO();
   const monthStart = `${today.slice(0, 7)}-01`;
+  const trendStart = addDaysISO(today, -13);
 
-  const [members, todayAtt, payments, posSales, products, lockers] = await Promise.all([
+  const [members, todayAtt, recentAtt, payments, posSales, products, lockers] = await Promise.all([
     fetchLiveMembersForStats(section),
     fetchTodayAttendance(section, today),
+    fetchRecentAttendanceForTrend(section, trendStart),
     fetchRecentPayments(section, 500),
     fetchPosSales(section, 500),
     fetchProducts(section),
@@ -1187,7 +1229,14 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
   let totalDueAmount = 0;
   const dueAlertMembers: Member[] = [];
 
+  const secCounts: Record<Section, { members: number; revenue: number }> = {
+    gym: { members: 0, revenue: 0 },
+    boxing: { members: 0, revenue: 0 },
+    karate: { members: 0, revenue: 0 },
+  };
+
   for (const m of members) {
+    if (secCounts[m.section]) secCounts[m.section].members++;
     const eff = getMemberEffectiveStatus(m, today);
     if (eff === 'active') activeMembers++;
     else if (eff === 'due_soon') {
@@ -1204,13 +1253,45 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
 
   dueAlertMembers.sort((a, b) => (b.due_amount || 0) - (a.due_amount || 0));
 
-  const monthlyFeeRevenue = payments
-    .filter((p) => p.paid_at.slice(0, 10) >= monthStart)
-    .reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+  const monthlyPayments = payments.filter((p) => p.paid_at.slice(0, 10) >= monthStart);
+  const monthlySales = posSales.filter((s) => s.sold_at.slice(0, 10) >= monthStart);
 
-  const monthlyPosRevenue = posSales
-    .filter((s) => s.sold_at.slice(0, 10) >= monthStart)
-    .reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+  for (const p of monthlyPayments) {
+    if (secCounts[p.section]) secCounts[p.section].revenue += Number(p.amount_paid || 0);
+  }
+  for (const s of monthlySales) {
+    if (secCounts[s.section]) secCounts[s.section].revenue += Number(s.total_amount || 0);
+  }
+
+  const monthlyFeeRevenue = monthlyPayments.reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+  const monthlyPosRevenue = monthlySales.reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+
+  // Build 14-day trend series for Dashboard chart
+  const trendMap = new Map<string, DailyTrendPoint>();
+  for (let i = 13; i >= 0; i--) {
+    const d = addDaysISO(today, -i);
+    const dt = new Date(`${d}T00:00:00`);
+    const label = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    trendMap.set(d, { date: d, label, revenue: 0, checkins: 0 });
+  }
+  for (const p of payments) {
+    const pt = trendMap.get(p.paid_at.slice(0, 10));
+    if (pt) pt.revenue += Number(p.amount_paid || 0);
+  }
+  for (const s of posSales) {
+    const pt = trendMap.get(s.sold_at.slice(0, 10));
+    if (pt) pt.revenue += Number(s.total_amount || 0);
+  }
+  for (const a of recentAtt) {
+    const pt = trendMap.get(a.check_in_date);
+    if (pt) pt.checkins += 1;
+  }
+
+  const sectionBreakdown: SectionBreakdownPoint[] = [
+    { section: 'gym', name: 'Gym', members: secCounts.gym.members, revenue: secCounts.gym.revenue, color: '#F59E0B' },
+    { section: 'boxing', name: 'Boxing', members: secCounts.boxing.members, revenue: secCounts.boxing.revenue, color: '#EF4444' },
+    { section: 'karate', name: 'Karate', members: secCounts.karate.members, revenue: secCounts.karate.revenue, color: '#10B981' },
+  ];
 
   return {
     totalMembers: members.length,
@@ -1229,5 +1310,7 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
     maintenanceLockers: lockers.filter((l) => l.status === 'maintenance').length,
     totalLockers: lockers.length,
     dueAlertMembers: dueAlertMembers.slice(0, 12),
+    dailyTrend: Array.from(trendMap.values()),
+    sectionBreakdown,
   };
 }

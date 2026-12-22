@@ -188,14 +188,14 @@ export const PosSupplementsScreen: React.FC = () => {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Product Catalog & Stock */}
         <div className="space-y-4 lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center gap-2">
-              <Package className="h-5 w-5 text-indigo-500" />
+          <div className="surface-card flex flex-wrap items-center justify-between gap-2 rounded-2xl p-4">
+            <div className="flex items-center gap-2.5">
+              <Package className="h-5 w-5 text-amber-500" />
               <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Supplements & Martial Arts Gear POS
+                <h2 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+                  Supplements &amp; Martial Arts Gear POS
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
                   Track supplement &amp; gear sales with automatic stock updates.
                 </p>
               </div>
@@ -203,7 +203,7 @@ export const PosSupplementsScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAddProduct((s) => !s)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold tracking-tight"
             >
               <Plus className="h-4 w-4" /> Add Product
             </button>
@@ -212,7 +212,7 @@ export const PosSupplementsScreen: React.FC = () => {
           {showAddProduct && (
             <form
               onSubmit={handleAddProduct}
-              className="grid grid-cols-2 gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-4 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4 sm:grid-cols-4"
             >
               <input
                 type="text"
@@ -220,7 +220,7 @@ export const PosSupplementsScreen: React.FC = () => {
                 placeholder="SKU (e.g. SUP-09)"
                 value={prodSku}
                 onChange={(e) => setProdSku(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+                className="hairline-border rounded-xl bg-white px-2.5 py-2 font-mono text-xs uppercase dark:bg-[#18181B]"
               />
               <input
                 type="text"
@@ -228,20 +228,20 @@ export const PosSupplementsScreen: React.FC = () => {
                 placeholder="Product Name"
                 value={prodName}
                 onChange={(e) => setProdName(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <input
                 type="text"
                 placeholder="Category"
                 value={prodCat}
                 onChange={(e) => setProdCat(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <select
                 value={prodSection}
                 disabled={!isOwner}
                 onChange={(e) => setProdSection(e.target.value as Section)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               >
                 <option value="gym">Gym</option>
                 <option value="boxing">Boxing</option>
@@ -250,18 +250,18 @@ export const PosSupplementsScreen: React.FC = () => {
               <input
                 type="number"
                 min={0}
-                placeholder="Sale Price"
+                placeholder={`Sale Price (${cur})`}
                 value={prodPrice}
                 onChange={(e) => setProdPrice(Number(e.target.value))}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="tnum hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <input
                 type="number"
                 min={0}
-                placeholder="Cost Price"
+                placeholder={`Cost Price (${cur})`}
                 value={prodCost}
                 onChange={(e) => setProdCost(Number(e.target.value))}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="tnum hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <input
                 type="number"
@@ -269,11 +269,11 @@ export const PosSupplementsScreen: React.FC = () => {
                 placeholder="Opening Stock"
                 value={prodStock}
                 onChange={(e) => setProdStock(Number(e.target.value))}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="tnum hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <button
                 type="submit"
-                className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
               >
                 Save Product
               </button>
@@ -283,26 +283,23 @@ export const PosSupplementsScreen: React.FC = () => {
           {loading ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-                />
+                <div key={n} className="surface-card shimmer-card h-44 rounded-2xl" />
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
-              <Package className="mb-3 h-10 w-10 text-slate-400" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            <div className="surface-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
+              <Package className="mb-3 h-10 w-10 text-zinc-500 opacity-50" />
+              <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                 No Supplements or Gear Listed Yet
               </h3>
-              <p className="mt-1 max-w-sm text-xs text-slate-500">
+              <p className="mt-1 max-w-sm text-xs text-zinc-500 dark:text-[#A1A1AA]">
                 Add protein tubs, boxing gloves, wraps, or karate uniforms to track inventory and
                 process POS sales.
               </p>
               <button
                 type="button"
                 onClick={() => setShowAddProduct(true)}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                className="btn-brand mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
               >
                 <Plus className="h-4 w-4" /> Add First Product
               </button>
@@ -315,31 +312,35 @@ export const PosSupplementsScreen: React.FC = () => {
                 return (
                   <div
                     key={prod.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                    className="surface-card flex flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-0.5 hover:border-amber-500/35 dark:hover:bg-[#18181B]"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <SectionBadge section={prod.section} />
-                        <span className="font-mono text-[10px] text-slate-400">{prod.sku}</span>
+                        <span className="tnum font-mono text-[10px] text-zinc-500 dark:text-[#A1A1AA]">
+                          {prod.sku}
+                        </span>
                       </div>
-                      <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
+                      <h3 className="mt-2.5 text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                         {prod.name}
                       </h3>
-                      <div className="text-[11px] text-slate-500">{prod.category}</div>
+                      <div className="text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                        {prod.category}
+                      </div>
                     </div>
 
                     <div className="mt-4 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-base font-extrabold text-indigo-600 dark:text-indigo-400">
+                        <span className="tnum text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                           {formatCurrency(prod.price, cur)}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                          className={`tnum inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                             out
-                              ? 'bg-rose-500/15 text-rose-500'
+                              ? 'border-red-500/25 bg-red-500/12 text-red-500'
                               : lowStock
-                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                ? 'border-amber-500/25 bg-amber-500/12 text-amber-500'
+                                : 'border-emerald-500/25 bg-emerald-500/12 text-emerald-500'
                           }`}
                         >
                           {lowStock && <AlertTriangle className="h-3 w-3" />}
@@ -352,7 +353,7 @@ export const PosSupplementsScreen: React.FC = () => {
                           type="button"
                           disabled={out}
                           onClick={() => addToCart(prod)}
-                          className="flex-1 rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40"
+                          className="btn-brand flex-1 rounded-xl py-2 text-xs font-bold tracking-tight transition disabled:opacity-40"
                         >
                           + Add to Cart
                         </button>
@@ -360,7 +361,7 @@ export const PosSupplementsScreen: React.FC = () => {
                           type="button"
                           title="Quick Restock +5"
                           onClick={() => void handleQuickRestock(prod, 5)}
-                          className="rounded-xl border border-slate-300 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                          className="tnum surface-elevated rounded-xl px-2.5 py-2 text-[11px] font-semibold text-zinc-700 transition hover:brightness-110 dark:text-[#F4F4F5]"
                         >
                           +5
                         </button>
@@ -374,12 +375,12 @@ export const PosSupplementsScreen: React.FC = () => {
         </div>
 
         {/* Right: POS Cart & Checkout */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-4">
+        <div className="surface-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-4">
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+            <div className="hairline-b flex items-center justify-between pb-3">
               <div className="flex items-center gap-2">
                 <ShoppingCart className="h-5 w-5 text-emerald-500" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                <h3 className="tnum text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                   POS Cart ({cart.reduce((s, i) => s + i.qty, 0)})
                 </h3>
               </div>
@@ -387,7 +388,7 @@ export const PosSupplementsScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCart([])}
-                  className="text-xs font-semibold text-rose-500 hover:underline"
+                  className="text-xs font-semibold text-red-500 hover:underline"
                 >
                   Clear
                 </button>
@@ -395,27 +396,33 @@ export const PosSupplementsScreen: React.FC = () => {
             </div>
 
             {error && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-500">
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-500">
                 {error}
               </div>
             )}
 
             {cart.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-500">
-                Click products on the left to add them to the POS cart.
+              <div className="surface-elevated flex flex-col items-center justify-center rounded-xl py-9 text-center">
+                <ShoppingCart className="mb-2 h-7 w-7 text-zinc-500 opacity-50" />
+                <div className="text-xs font-semibold text-zinc-700 dark:text-[#F4F4F5]">
+                  Cart is empty
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                  Select products on the left to add them to checkout.
+                </p>
               </div>
             ) : (
               <div className="max-h-60 space-y-2 overflow-y-auto">
                 {cart.map((item) => (
                   <div
                     key={item.product_id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 text-xs dark:bg-slate-800/60"
+                    className="surface-elevated flex items-center justify-between gap-2 rounded-xl p-2.5 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold text-slate-900 dark:text-white">
+                      <div className="truncate font-semibold text-zinc-900 dark:text-[#F4F4F5]">
                         {item.name}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="tnum text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
                         {formatCurrency(item.unit_price, cur)} × {item.qty}
                       </div>
                     </div>
@@ -423,22 +430,22 @@ export const PosSupplementsScreen: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => updateCartQty(item.product_id, -1)}
-                        className="rounded-md border border-slate-300 p-1 dark:border-slate-700"
+                        className="hairline-border rounded-md p-1 transition hover:bg-zinc-200 dark:hover:bg-[#111114]"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
-                      <span className="w-5 text-center font-bold">{item.qty}</span>
+                      <span className="tnum w-5 text-center font-bold">{item.qty}</span>
                       <button
                         type="button"
                         onClick={() => updateCartQty(item.product_id, 1)}
-                        className="rounded-md border border-slate-300 p-1 dark:border-slate-700"
+                        className="hairline-border rounded-md p-1 transition hover:bg-zinc-200 dark:hover:bg-[#111114]"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
                       <button
                         type="button"
                         onClick={() => updateCartQty(item.product_id, -item.qty)}
-                        className="ml-1 text-rose-500"
+                        className="ml-1 text-red-500 hover:text-red-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -448,24 +455,24 @@ export const PosSupplementsScreen: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-2.5 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <div className="hairline-t space-y-2.5 pt-3">
               <input
                 type="text"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Customer / Member Name (optional)"
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                className="hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
               />
               <input
                 type="tel"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 placeholder="WhatsApp Phone (optional for receipt)"
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                className="tnum hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
               />
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-[#A1A1AA]">
                     Discount ({cur})
                   </label>
                   <input
@@ -475,17 +482,17 @@ export const PosSupplementsScreen: React.FC = () => {
                     onChange={(e) => setDiscount(Number(e.target.value) || 0)}
                     placeholder={`Discount (${cur})`}
                     aria-label={`Discount (${cur})`}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                    className="tnum hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <label className="mb-1 block text-[11px] font-medium text-zinc-500 dark:text-[#A1A1AA]">
                     Payment Method
                   </label>
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                    className="hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
                   >
                     <option value="cash">Cash</option>
                     <option value="card">Card</option>
@@ -497,9 +504,9 @@ export const PosSupplementsScreen: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between text-slate-500">
+          <div className="hairline-t mt-4 space-y-3 pt-4">
+            <div className="tnum space-y-1 text-xs">
+              <div className="flex justify-between text-zinc-500 dark:text-[#A1A1AA]">
                 <span>Subtotal</span>
                 <span>{formatCurrency(subtotal, cur)}</span>
               </div>
@@ -509,7 +516,7 @@ export const PosSupplementsScreen: React.FC = () => {
                   <span>-{formatCurrency(discount, cur)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-base font-extrabold text-slate-900 dark:text-white">
+              <div className="flex justify-between text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                 <span>Total</span>
                 <span>{formatCurrency(total, cur)}</span>
               </div>
@@ -519,40 +526,40 @@ export const PosSupplementsScreen: React.FC = () => {
               type="button"
               disabled={cart.length === 0 || checkingOut}
               onClick={() => void handleCheckout()}
-              className="w-full rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white shadow-md transition hover:bg-emerald-500 disabled:opacity-40"
+              className="w-full rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
             >
-              {checkingOut ? 'Processing Sale...' : 'Complete Sale & Deduct Stock'}
+              {checkingOut ? 'Processing Sale...' : 'Complete Sale & Update Stock'}
             </button>
           </div>
         </div>
       </div>
 
       {/* Recent POS Sales Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-200 px-5 py-3.5 text-sm font-bold text-slate-900 dark:border-slate-800 dark:text-white">
+      <div className="surface-card rounded-2xl">
+        <div className="hairline-b px-5 py-3.5 text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
           Recent POS Sales
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60">
+            <thead className="hairline-b bg-zinc-50 text-[11px] uppercase tracking-wider text-zinc-500 dark:bg-[#18181B]/70 dark:text-[#A1A1AA]">
               <tr>
-                <th className="px-4 py-2.5">Receipt #</th>
-                <th className="px-4 py-2.5">Customer</th>
-                <th className="px-4 py-2.5">Items</th>
-                <th className="px-4 py-2.5">Total</th>
-                <th className="px-4 py-2.5 text-right">Action</th>
+                <th className="px-4 py-2.5 font-semibold">Receipt #</th>
+                <th className="px-4 py-2.5 font-semibold">Customer</th>
+                <th className="px-4 py-2.5 font-semibold">Items</th>
+                <th className="px-4 py-2.5 font-semibold">Total</th>
+                <th className="px-4 py-2.5 text-right font-semibold">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
               {sales.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center">
-                    <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500">
+                  <td colSpan={5} className="px-4 py-12 text-center">
+                    <div className="flex flex-col items-center justify-center gap-1.5 text-zinc-500">
                       <ShoppingCart className="h-7 w-7 opacity-50" />
-                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      <div className="text-xs font-bold text-zinc-700 dark:text-[#F4F4F5]">
                         No POS Sales Recorded Yet
                       </div>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="max-w-sm text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
                         Add supplements or gear to the cart above and complete a checkout to see
                         sales receipts here.
                       </p>
@@ -561,28 +568,35 @@ export const PosSupplementsScreen: React.FC = () => {
                 </tr>
               ) : (
                 sales.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-4 py-3 font-mono font-semibold">
+                  <tr
+                    key={s.id}
+                    className="transition hover:bg-zinc-50 dark:hover:bg-[#18181B]"
+                  >
+                    <td className="tnum px-4 py-3 font-mono font-semibold text-zinc-900 dark:text-[#F4F4F5]">
                       {s.receipt_no}
-                      <div className="font-sans text-[10px] font-normal text-slate-500">
+                      <div className="font-sans text-[10px] font-normal text-zinc-500 dark:text-[#A1A1AA]">
                         {formatDateShort(s.sold_at)} {formatTimeShort(s.sold_at)}
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-semibold">{s.customer_name}</div>
-                      <SectionBadge section={s.section} />
+                      <div className="font-semibold text-zinc-900 dark:text-[#F4F4F5]">
+                        {s.customer_name}
+                      </div>
+                      <div className="mt-0.5">
+                        <SectionBadge section={s.section} />
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-500">
+                    <td className="px-4 py-3 text-zinc-500 dark:text-[#A1A1AA]">
                       {s.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}
                     </td>
-                    <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">
+                    <td className="tnum px-4 py-3 font-bold text-emerald-500">
                       {formatCurrency(s.total_amount, cur)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => setReceipt(buildPosReceipt(s))}
-                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
+                        className="btn-brand inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-bold"
                       >
                         <Printer className="h-3.5 w-3.5" /> Receipt
                       </button>

@@ -138,9 +138,9 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card w-full max-w-lg rounded-2xl shadow-2xl">
+        <div className="hairline-b flex items-center justify-between px-5 py-4">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               Collect Fee — {member.full_name} ({member.member_code})
@@ -170,8 +170,8 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
               }}
               className={`rounded-xl border py-2 text-xs font-semibold transition ${
                 mode === 'renew'
-                  ? 'border-indigo-500 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-                  : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400'
+                  ? 'border-amber-500/40 bg-amber-500/12 text-amber-600 dark:text-amber-400'
+                  : 'surface-elevated text-zinc-600 dark:text-[#A1A1AA]'
               }`}
             >
               Renew / Assign Plan
@@ -381,9 +381,9 @@ export const FreezeMemberModal: React.FC<FreezeModalProps> = ({ member, onClose,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card w-full max-w-md rounded-2xl shadow-2xl">
+        <div className="hairline-b flex items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2">
             <Snowflake className="h-5 w-5 text-sky-500" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">

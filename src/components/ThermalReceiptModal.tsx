@@ -38,20 +38,20 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card flex max-h-[92vh] w-full max-w-lg flex-col rounded-2xl shadow-2xl">
         {/* Header (hidden on print) */}
-        <div className="no-print flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+        <div className="no-print hairline-b flex items-center justify-between px-5 py-3.5">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               Thermal Receipt Preview
             </h3>
-            <p className="text-xs text-slate-500">
-              Optimized for 58mm & 80mm POS thermal printers
+            <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
+              Optimized for 58mm &amp; 80mm POS thermal printers
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
+            <div className="surface-elevated flex rounded-lg p-0.5">
               {(['58mm', '80mm'] as const).map((sz) => (
                 <button
                   key={sz}
@@ -59,8 +59,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
                   onClick={() => setPaperSize(sz)}
                   className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                     paperSize === sz
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      ? 'btn-brand'
+                      : 'text-zinc-500 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
                   }`}
                 >
                   {sz}
@@ -220,7 +220,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+              className="btn-brand inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition"
             >
               <Printer className="h-4 w-4" />
               Print ({paperSize})

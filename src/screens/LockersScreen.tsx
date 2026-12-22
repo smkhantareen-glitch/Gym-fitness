@@ -9,7 +9,7 @@ import type { Locker, LockerStatus, Member, Section } from '@/types/database';
 
 export const LockersScreen: React.FC = () => {
   const { activeSection, isOwner, writableSection } = useAuth();
-  const { branding } = useBranding();
+  const { branding, accentColor, accentFg } = useBranding();
   const cur = branding.currency_symbol || 'Rs.';
 
   const [lockers, setLockers] = useState<Locker[]>([]);
@@ -113,8 +113,8 @@ export const LockersScreen: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Header & Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="surface-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
               ['all', `All (${lockers.length})`],
@@ -122,26 +122,30 @@ export const LockersScreen: React.FC = () => {
               ['assigned', `Assigned (${counts.assigned})`],
               ['maintenance', `Maintenance (${counts.maintenance})`],
             ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setStatusFilter(key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                statusFilter === key
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          ).map(([key, label]) => {
+            const active = statusFilter === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`tnum rounded-lg px-3 py-1.5 text-xs font-semibold tracking-tight transition ${
+                  active
+                    ? 'shadow-2xs'
+                    : 'surface-elevated text-zinc-600 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                }`}
+                style={active ? { backgroundColor: accentColor, color: accentFg } : undefined}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         <button
           type="button"
           onClick={() => setAddingLocker((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold tracking-tight"
         >
           <Plus className="h-4 w-4" /> Add Locker
         </button>
@@ -150,13 +154,13 @@ export const LockersScreen: React.FC = () => {
       {addingLocker && (
         <form
           onSubmit={handleAddLocker}
-          className="flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-4"
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4"
         >
           <select
             value={newSection}
             disabled={!isOwner}
             onChange={(e) => setNewSection(e.target.value as Section)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="hairline-border rounded-xl bg-white px-3 py-2 text-xs dark:bg-[#18181B]"
           >
             <option value="gym">Gym</option>
             <option value="boxing">Boxing</option>
@@ -168,11 +172,11 @@ export const LockersScreen: React.FC = () => {
             value={newNumber}
             onChange={(e) => setNewNumber(e.target.value)}
             placeholder="Locker # (e.g. G-13)"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+            className="hairline-border rounded-xl bg-white px-3 py-2 font-mono text-xs uppercase dark:bg-[#18181B]"
           />
           <button
             type="submit"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
           >
             Create
           </button>
@@ -183,19 +187,16 @@ export const LockersScreen: React.FC = () => {
       {loading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div
-              key={n}
-              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-            />
+            <div key={n} className="surface-card shimmer-card h-28 rounded-2xl" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
-          <KeyRound className="mb-3 h-10 w-10 text-slate-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+        <div className="surface-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
+          <KeyRound className="mb-3 h-10 w-10 text-zinc-500 opacity-50" />
+          <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
             {lockers.length === 0 ? 'No Lockers Found' : `No ${statusFilter} Lockers`}
           </h3>
-          <p className="mt-1 max-w-sm text-xs text-slate-500">
+          <p className="mt-1 max-w-sm text-xs text-zinc-500 dark:text-[#A1A1AA]">
             {lockers.length === 0
               ? 'Add lockers for this section to start assigning them to members and tracking monthly locker fees.'
               : 'There are currently no lockers matching this status filter.'}
@@ -205,7 +206,7 @@ export const LockersScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="surface-elevated rounded-xl px-4 py-2 text-xs font-semibold text-zinc-700 transition hover:brightness-110 dark:text-[#F4F4F5]"
               >
                 Show All Lockers ({lockers.length})
               </button>
@@ -213,7 +214,7 @@ export const LockersScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setAddingLocker(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
               <Plus className="h-4 w-4" /> Add Locker
             </button>
@@ -224,11 +225,11 @@ export const LockersScreen: React.FC = () => {
           {filtered.map((l) => {
             const styleMap = {
               available:
-                'border-emerald-500/35 bg-emerald-500/10 hover:border-emerald-500 text-emerald-700 dark:text-emerald-300',
+                'border-emerald-500/25 bg-emerald-500/[0.07] hover:border-emerald-500/55 text-emerald-600 dark:text-emerald-400',
               assigned:
-                'border-indigo-500/35 bg-indigo-500/10 hover:border-indigo-500 text-indigo-700 dark:text-indigo-300',
+                'border-amber-500/30 bg-amber-500/[0.08] hover:border-amber-500/60 text-amber-600 dark:text-amber-400',
               maintenance:
-                'border-amber-500/35 bg-amber-500/10 hover:border-amber-500 text-amber-700 dark:text-amber-300',
+                'border-red-500/25 bg-red-500/[0.07] hover:border-red-500/55 text-red-600 dark:text-red-400',
             }[l.status];
 
             return (
@@ -236,10 +237,10 @@ export const LockersScreen: React.FC = () => {
                 key={l.id}
                 type="button"
                 onClick={() => openEditor(l)}
-                className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left transition ${styleMap}`}
+                className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 ${styleMap}`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-base font-extrabold">{l.locker_number}</span>
+                  <span className="tnum font-mono text-base font-bold">{l.locker_number}</span>
                   {l.status === 'maintenance' ? (
                     <Wrench className="h-4 w-4" />
                   ) : (
@@ -254,15 +255,15 @@ export const LockersScreen: React.FC = () => {
                 <div className="mt-2.5 text-[11px]">
                   {l.status === 'assigned' ? (
                     <>
-                      <div className="truncate font-bold text-slate-900 dark:text-white">
+                      <div className="truncate font-bold text-zinc-900 dark:text-[#F4F4F5]">
                         {l.member_name || 'Assigned'}
                       </div>
-                      <div className="opacity-80">Exp: {formatDateShort(l.expires_at)}</div>
+                      <div className="tnum opacity-80">Exp: {formatDateShort(l.expires_at)}</div>
                     </>
                   ) : l.status === 'maintenance' ? (
-                    <div className="font-semibold">Under Maintenance</div>
+                    <div className="font-semibold">Maintenance</div>
                   ) : (
-                    <div className="font-semibold">
+                    <div className="tnum font-semibold">
                       Available • {formatCurrency(l.monthly_fee, cur)}/mo
                     </div>
                   )}
@@ -275,19 +276,21 @@ export const LockersScreen: React.FC = () => {
 
       {/* Locker Assignment / Edit Modal */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="surface-card w-full max-w-md rounded-2xl shadow-2xl">
+            <div className="hairline-b flex items-center justify-between px-5 py-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                   Locker {selected.locker_number} ({selected.section.toUpperCase()})
                 </h3>
-                <p className="text-xs text-slate-500">Assign member, release, or mark maintenance</p>
+                <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
+                  Assign member, release, or mark maintenance
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#18181B]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -295,34 +298,40 @@ export const LockersScreen: React.FC = () => {
 
             <form onSubmit={handleSaveEdit} className="space-y-4 p-5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
                   Locker Status
                 </label>
                 <div className="grid grid-cols-3 gap-2">
-                  {(['available', 'assigned', 'maintenance'] as LockerStatus[]).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setEditStatus(st)}
-                      className={`rounded-xl border py-2 text-xs font-semibold capitalize transition ${
-                        editStatus === st
-                          ? 'border-indigo-500 bg-indigo-600 text-white'
-                          : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
+                  {(['available', 'assigned', 'maintenance'] as LockerStatus[]).map((st) => {
+                    const active = editStatus === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setEditStatus(st)}
+                        className={`rounded-xl border py-2 text-xs font-semibold capitalize transition ${
+                          active
+                            ? 'border-transparent'
+                            : 'surface-elevated text-zinc-600 dark:text-[#A1A1AA]'
+                        }`}
+                        style={
+                          active ? { backgroundColor: accentColor, color: accentFg } : undefined
+                        }
+                      >
+                        {st}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {editStatus === 'assigned' && (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <div className="surface-elevated space-y-2.5 rounded-xl p-3">
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
                     Assign Member
                   </label>
                   {assignedMember && (
-                    <div className="flex items-center justify-between rounded-lg bg-indigo-500/15 px-3 py-2 text-xs font-bold text-indigo-600 dark:text-indigo-300">
+                    <div className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/12 px-3 py-2 text-xs font-bold text-amber-600 dark:text-amber-400">
                       <span>
                         {assignedMember.name} ({assignedMember.code})
                       </span>
@@ -332,13 +341,13 @@ export const LockersScreen: React.FC = () => {
                     </div>
                   )}
                   <div className="relative">
-                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
                     <input
                       type="text"
                       value={memberSearch}
                       onChange={(e) => setMemberSearch(e.target.value)}
                       placeholder="Search member by name or code..."
-                      className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-8 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      className="hairline-border w-full rounded-lg bg-white py-1.5 pr-3 pl-8 text-xs dark:bg-[#111114]"
                     />
                   </div>
                   <div className="max-h-28 space-y-1 overflow-y-auto">
@@ -349,23 +358,25 @@ export const LockersScreen: React.FC = () => {
                         onClick={() =>
                           setAssignedMember({ id: m.id, name: m.full_name, code: m.member_code })
                         }
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-slate-200/70 dark:hover:bg-slate-700"
+                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-zinc-200/70 dark:hover:bg-[#111114]"
                       >
                         <span className="font-medium">{m.full_name}</span>
-                        <span className="font-mono text-[11px] text-slate-500">{m.member_code}</span>
+                        <span className="tnum font-mono text-[11px] text-zinc-500">
+                          {m.member_code}
+                        </span>
                       </button>
                     ))}
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
                       Locker Expiry Date
                     </label>
                     <input
                       type="date"
                       value={editExpires}
                       onChange={(e) => setEditExpires(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      className="tnum hairline-border w-full rounded-lg bg-white px-2.5 py-1.5 text-xs [color-scheme:light] dark:bg-[#111114] dark:[color-scheme:dark]"
                     />
                   </div>
                 </div>
@@ -373,7 +384,7 @@ export const LockersScreen: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
                     Monthly Fee ({cur})
                   </label>
                   <input
@@ -381,11 +392,11 @@ export const LockersScreen: React.FC = () => {
                     min={0}
                     value={editFee}
                     onChange={(e) => setEditFee(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                    className="tnum hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
                     Notes
                   </label>
                   <input
@@ -393,22 +404,22 @@ export const LockersScreen: React.FC = () => {
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
                     placeholder="Optional note"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                    className="hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <div className="hairline-t flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700"
+                  className="surface-elevated rounded-xl px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                  className="btn-brand rounded-xl px-5 py-2 text-xs font-bold"
                 >
                   Save Locker
                 </button>

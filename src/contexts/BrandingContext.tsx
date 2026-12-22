@@ -5,8 +5,28 @@ import type { BrandingSettings } from '@/types/database';
 
 const THEME_KEY = 'irondojo_theme';
 
+function getReadableForeground(hexColor: string): string {
+  const hex = hexColor.replace('#', '');
+  if (hex.length !== 6) return '#09090B';
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  // Relative luminance (W3C)
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.56 ? '#09090B' : '#FAFAFA';
+}
+
+function resolveAccentColor(color?: string | null): string {
+  if (!color || color.toLowerCase() === '#6366f1') {
+    return '#F59E0B';
+  }
+  return color;
+}
+
 interface BrandingContextValue {
   branding: BrandingSettings;
+  accentColor: string;
+  accentFg: string;
   updateBranding: (next: BrandingSettings) => Promise<void>;
   refreshBranding: () => Promise<void>;
   theme: 'dark' | 'light';
@@ -22,6 +42,9 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return saved === 'light' ? 'light' : 'dark';
   });
 
+  const accentColor = resolveAccentColor(branding.primary_color);
+  const accentFg = getReadableForeground(accentColor);
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -33,13 +56,17 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--brand-primary', branding.primary_color || '#6366f1');
+    document.documentElement.style.setProperty('--brand-primary', accentColor);
+    document.documentElement.style.setProperty('--brand-fg', accentFg);
     document.title = `${branding.gym_name} — Management`;
-  }, [branding]);
+  }, [branding.gym_name, accentColor, accentFg]);
 
   const refreshBranding = async () => {
     const data = await fetchBrandingSettings();
-    setBranding(data);
+    setBranding({
+      ...data,
+      primary_color: resolveAccentColor(data.primary_color),
+    });
   };
 
   useEffect(() => {
@@ -57,6 +84,8 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     <BrandingContext.Provider
       value={{
         branding,
+        accentColor,
+        accentFg,
         updateBranding,
         refreshBranding,
         theme,

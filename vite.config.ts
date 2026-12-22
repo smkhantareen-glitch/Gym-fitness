@@ -71,6 +71,7 @@ export default defineConfig({
           supabase: ['@supabase/supabase-js'],
           dexie: ['dexie', 'dexie-react-hooks'],
           xlsx: ['xlsx'],
+          charts: ['recharts'],
         },
       },
     },

@@ -26,7 +26,7 @@ const AuthenticatedApp: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm font-semibold text-slate-300">
+      <div className="flex min-h-screen items-center justify-center bg-[#09090B] text-sm font-semibold tracking-tight text-[#A1A1AA]">
         Loading IronDojo Pro...
       </div>
     );

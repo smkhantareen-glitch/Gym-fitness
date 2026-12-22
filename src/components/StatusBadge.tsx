@@ -9,10 +9,10 @@ export const MemberStatusBadge: React.FC<{
   const eff = getMemberEffectiveStatus(member);
 
   const styles = {
-    active: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
-    due_soon: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
-    frozen: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30',
-    expired: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
+    active: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
+    due_soon: 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/25',
+    frozen: 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/25',
+    expired: 'bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/25',
   }[eff];
 
   const label = {
@@ -24,8 +24,8 @@ export const MemberStatusBadge: React.FC<{
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-semibold ${
-        size === 'md' ? 'px-3 py-1 text-xs' : 'px-2.5 py-0.5 text-[11px]'
+      className={`inline-flex items-center gap-1.5 rounded-full border font-medium tracking-tight ${
+        size === 'md' ? 'px-2.5 py-0.5 text-xs' : 'px-2 py-0.5 text-[11px]'
       } ${styles}`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -37,7 +37,7 @@ export const MemberStatusBadge: React.FC<{
 export const SectionBadge: React.FC<{ section: Section | 'shared' }> = ({ section }) => {
   if (section === 'shared') {
     return (
-      <span className="inline-flex items-center rounded-md border border-slate-500/30 bg-slate-500/15 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+      <span className="inline-flex items-center rounded-md border border-zinc-500/25 bg-zinc-500/10 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
         Shared
       </span>
     );
@@ -45,8 +45,9 @@ export const SectionBadge: React.FC<{ section: Section | 'shared' }> = ({ sectio
   const meta = SECTION_META[section];
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-tight ${meta.badgeClass}`}
     >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.colorHex }} />
       {meta.short}
     </span>
   );

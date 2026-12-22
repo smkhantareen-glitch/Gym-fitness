@@ -269,24 +269,30 @@ export interface ReceiptData {
 
 export const SECTION_META: Record<
   Section,
-  { label: string; short: string; badgeClass: string; prefix: string }
+  { label: string; short: string; badgeClass: string; colorHex: string; prefix: string }
 > = {
   gym: {
     label: 'Gym & Fitness',
     short: 'Gym',
-    badgeClass: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+    badgeClass:
+      'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/25',
+    colorHex: '#F59E0B',
     prefix: 'GYM',
   },
   boxing: {
     label: 'Boxing Club',
     short: 'Boxing',
-    badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+    badgeClass:
+      'bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/25',
+    colorHex: '#EF4444',
     prefix: 'BOX',
   },
   karate: {
     label: 'Karate Dojo',
     short: 'Karate',
-    badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    badgeClass:
+      'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
+    colorHex: '#10B981',
     prefix: 'KAR',
   },
 };

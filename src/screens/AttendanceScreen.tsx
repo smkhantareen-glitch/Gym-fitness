@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
   CloudOff,
@@ -41,7 +42,7 @@ export const AttendanceScreen: React.FC = () => {
     void loadTodayLogs();
   }, [loadTodayLogs]);
 
-  // Ultra-fast (<200ms, typically <10ms) IndexedDB lookup across thousands of cached members
+  // Ultra-fast (<200ms) local lookup across thousands of cached members
   useEffect(() => {
     let active = true;
     const t0 = performance.now();
@@ -65,7 +66,7 @@ export const AttendanceScreen: React.FC = () => {
     const rec = await markMemberAttendance(member, profile?.id);
     setTodayLogs((prev) => [rec, ...prev]);
     setJustMarkedId(member.id);
-    window.setTimeout(() => setJustMarkedId(null), 1600);
+    window.setTimeout(() => setJustMarkedId(null), 1800);
     inputRef.current?.focus();
   };
 
@@ -81,19 +82,19 @@ export const AttendanceScreen: React.FC = () => {
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* Left: Fast Check-In Search & Member Cards */}
       <div className="space-y-4 lg:col-span-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+        <div className="surface-card rounded-2xl p-4">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               <Zap className="h-4 w-4 text-amber-500" />
               Instant Front-Desk Check-In
             </span>
-            <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-              {searchMs}ms local lookup
+            <span className="tnum rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              {searchMs}ms search
             </span>
           </div>
 
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-zinc-500" />
             <input
               ref={inputRef}
               autoFocus
@@ -102,135 +103,173 @@ export const AttendanceScreen: React.FC = () => {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Type member code, name, or phone (Press Enter on single match)..."
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pr-4 pl-11 text-base font-medium focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+              className="hairline-border w-full rounded-xl bg-zinc-50 py-3 pr-4 pl-11 text-sm font-medium text-zinc-900 transition focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5]"
             />
           </div>
         </div>
 
         {/* Member Cards */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {matches.map((m) => {
-            const alreadyIn = checkedInTodaySet.has(m.id);
-            const justDone = justMarkedId === m.id;
-            const hasDue = m.due_amount > 0;
+        {matches.length === 0 ? (
+          <div className="surface-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
+            <UserCheck className="mb-3 h-10 w-10 text-zinc-500 opacity-50" />
+            <div className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+              {query.trim() ? 'No matching members found' : 'No members in this section yet'}
+            </div>
+            <p className="mt-1 max-w-sm text-xs text-zinc-500 dark:text-[#A1A1AA]">
+              {query.trim()
+                ? 'Try searching by a different name, phone number, or member code.'
+                : 'Add members from the Members tab to start marking fast daily check-ins.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {matches.map((m) => {
+              const alreadyIn = checkedInTodaySet.has(m.id);
+              const justDone = justMarkedId === m.id;
+              const hasDue = m.due_amount > 0;
 
-            return (
-              <div
-                key={m.id}
-                className={`flex flex-col justify-between rounded-2xl border bg-white p-4 transition dark:bg-slate-900 ${
-                  justDone
-                    ? 'border-emerald-500 ring-2 ring-emerald-500/30'
-                    : hasDue
-                      ? 'border-rose-500/40'
-                      : 'border-slate-200 dark:border-slate-800'
-                }`}
-              >
-                <div className="flex items-start gap-3.5">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-                    {m.photo_url ? (
-                      <img
-                        src={m.photo_url}
-                        alt={m.full_name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-slate-400">
-                        <User className="h-8 w-8" />
+              return (
+                <div
+                  key={m.id}
+                  className={`flex flex-col justify-between rounded-2xl border bg-white p-4 transition dark:bg-[#111114] ${
+                    justDone
+                      ? 'animate-checkin-pop border-emerald-500 ring-2 ring-emerald-500/25'
+                      : hasDue
+                        ? 'border-red-500/35 hover:border-red-500/55'
+                        : 'border-zinc-200/80 hover:border-amber-500/35 dark:border-white/[0.07] dark:hover:bg-[#18181B]'
+                  }`}
+                >
+                  <div className="flex items-start gap-3.5">
+                    <div className="hairline-border h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-zinc-100 dark:bg-[#18181B]">
+                      {m.photo_url ? (
+                        <img
+                          src={m.photo_url}
+                          alt={m.full_name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                          <User className="h-8 w-8" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+                        {m.full_name}
                       </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                      {m.full_name}
-                    </div>
-                    <div className="font-mono text-xs text-slate-500">
-                      {m.member_code} • {m.phone}
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <SectionBadge section={m.section} />
-                      <MemberStatusBadge member={m} />
-                    </div>
-                    <div className="mt-1 text-[11px] text-slate-500">
-                      Valid until {formatDateShort(m.end_date)}
+                      <div className="tnum font-mono text-xs text-zinc-500 dark:text-[#A1A1AA]">
+                        {m.member_code} • {m.phone}
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <SectionBadge section={m.section} />
+                        <MemberStatusBadge member={m} />
+                      </div>
+                      <div className="tnum mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                        Valid until {formatDateShort(m.end_date)}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Due Amount Warning Banner */}
-                {hasDue && (
-                  <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-400">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    Pending Due Warning: {formatCurrency(m.due_amount, cur)}
-                  </div>
-                )}
-
-                <div className="mt-3 flex items-center justify-between gap-2 pt-1">
-                  {alreadyIn ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="h-4 w-4" /> Checked in today
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-slate-400">Not checked in yet</span>
+                  {/* Due Amount Warning Banner */}
+                  {hasDue && (
+                    <div className="tnum mt-3 flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/12 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      Pending Due Warning: {formatCurrency(m.due_amount, cur)}
+                    </div>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => void handleMarkPresent(m)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
-                      justDone
-                        ? 'bg-emerald-500'
-                        : alreadyIn
-                          ? 'bg-slate-700 hover:bg-slate-600'
-                          : 'bg-indigo-600 hover:bg-indigo-500'
-                    }`}
-                  >
-                    <UserCheck className="h-4 w-4" />
-                    {justDone ? 'Marked!' : alreadyIn ? 'Mark Again' : 'Mark Present'}
-                  </button>
+                  <div className="mt-3 flex items-center justify-between gap-2 pt-1">
+                    {alreadyIn ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-500">
+                        <CheckCircle2 className="h-4 w-4" /> Checked in today
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                        Ready for check-in
+                      </span>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => void handleMarkPresent(m)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold tracking-tight transition active:scale-95 ${
+                        justDone
+                          ? 'bg-emerald-500 text-[#09090B] shadow-md shadow-emerald-500/25'
+                          : alreadyIn
+                            ? 'surface-elevated text-zinc-700 hover:brightness-110 dark:text-[#F4F4F5]'
+                            : 'btn-brand shadow-xs'
+                      }`}
+                    >
+                      {justDone ? (
+                        <>
+                          <Check className="h-4 w-4 stroke-[3]" />
+                          Marked Present!
+                        </>
+                      ) : (
+                        <>
+                          <UserCheck className="h-4 w-4" />
+                          {alreadyIn ? 'Mark Again' : 'Mark Present'}
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Right: Today's Live Attendance Feed */}
-      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-4">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
+      <div className="surface-card rounded-2xl lg:col-span-4">
+        <div className="hairline-b flex items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-emerald-500" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Today's Check-Ins ({todayLogs.length})
+            <h3 className="tnum text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+              Today&apos;s Check-Ins ({todayLogs.length})
             </h3>
           </div>
-          <span className="text-[11px] text-slate-500">{formatDateShort(todayISO())}</span>
+          <span className="tnum text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+            {formatDateShort(todayISO())}
+          </span>
         </div>
 
-        <div className="max-h-[640px] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+        <div className="max-h-[640px] divide-y divide-zinc-100 overflow-y-auto dark:divide-white/[0.06]">
           {todayLogs.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              No check-ins recorded yet today.
+            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+              <Clock className="mb-2 h-8 w-8 text-zinc-500 opacity-50" />
+              <div className="text-xs font-semibold text-zinc-700 dark:text-[#F4F4F5]">
+                No check-ins recorded yet today
+              </div>
+              <p className="mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                Mark a member present on the left to build today&apos;s live attendance log.
+              </p>
             </div>
           ) : (
             todayLogs.map((log) => (
-              <div key={log.id} className="flex items-center justify-between gap-2 px-4 py-3">
+              <div
+                key={log.id}
+                className="flex items-center justify-between gap-2 px-4 py-3 transition hover:bg-zinc-50 dark:hover:bg-[#18181B]"
+              >
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                  <div className="truncate text-xs font-semibold text-zinc-900 dark:text-[#F4F4F5]">
                     {log.member_name || 'Member'}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <span className="font-mono">{log.member_code}</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                    <span className="tnum font-mono">{log.member_code}</span>
                     <SectionBadge section={log.section} />
                     {log.due_snapshot > 0 && (
-                      <span className="font-semibold text-rose-500">
+                      <span className="tnum font-semibold text-red-500">
                         Due {formatCurrency(log.due_snapshot, cur)}
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="flex flex-col items-end text-[11px] text-slate-500">
-                  <span className="font-mono font-semibold">{formatTimeShort(log.checked_in_at)}</span>
+                <div className="flex flex-col items-end text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                  <span className="tnum font-mono font-semibold text-zinc-700 dark:text-zinc-300">
+                    {formatTimeShort(log.checked_in_at)}
+                  </span>
                   {log.synced === false ? (
                     <span className="inline-flex items-center gap-1 text-[10px] text-amber-500">
                       <CloudOff className="h-3 w-3" /> Queued

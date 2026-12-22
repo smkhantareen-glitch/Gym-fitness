@@ -51,7 +51,7 @@ export const DEFAULT_BRANDING: BrandingSettings = {
   id: 1,
   gym_name: 'IronDojo Athletic Club',
   logo_url: null,
-  primary_color: '#6366f1',
+  primary_color: '#F59E0B',
   receipt_footer: 'Thank you for training with us! Stay disciplined, stay strong.',
   address: '120 Fitness Boulevard, Main Commercial Area',
   phone: '+92 300 5550199',

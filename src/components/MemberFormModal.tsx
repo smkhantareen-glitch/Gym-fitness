@@ -143,15 +143,15 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl shadow-2xl">
+        <div className="hairline-b flex items-center justify-between px-6 py-4">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               {member ? `Edit Member — ${member.member_code}` : 'Register New Member'}
             </h3>
-            <p className="text-xs text-slate-500">
-              Photos auto-compress to 300×300 WebP (~35KB) before Supabase Storage upload
+            <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
+              Photos auto-compress to 300×300 WebP (~35KB) before upload
             </p>
           </div>
           <button
@@ -447,7 +447,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold transition disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               {saving ? 'Saving...' : member ? 'Update Member' : 'Save Member'}

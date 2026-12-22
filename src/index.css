@@ -3,37 +3,134 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --brand-primary: #6366f1;
+  --brand-primary: #f59e0b;
+  --brand-fg: #09090b;
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-elevated: #f4f4f5;
+  --surface-hairline: rgba(9, 9, 11, 0.08);
 }
 
-.brand-bg {
+.dark {
+  --surface-canvas: #09090b;
+  --surface-card: #111114;
+  --surface-elevated: #18181b;
+  --surface-hairline: rgba(255, 255, 255, 0.07);
+}
+
+/* Athletic Obsidian Surface Utilities */
+.surface-canvas {
+  background-color: var(--surface-canvas);
+}
+
+.surface-card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--surface-hairline);
+}
+
+.surface-elevated {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--surface-hairline);
+}
+
+.hairline-b {
+  border-bottom: 1px solid var(--surface-hairline);
+}
+
+.hairline-t {
+  border-top: 1px solid var(--surface-hairline);
+}
+
+.hairline-r {
+  border-right: 1px solid var(--surface-hairline);
+}
+
+.hairline-border {
+  border: 1px solid var(--surface-hairline);
+}
+
+/* Configurable Brand CTA */
+.btn-brand {
   background-color: var(--brand-primary);
+  color: var(--brand-fg);
+}
+
+.btn-brand:hover {
+  filter: brightness(1.06);
 }
 
 .brand-text {
   color: var(--brand-primary);
 }
 
-.brand-border {
-  border-color: var(--brand-primary);
+/* Tabular Numbers Alignment */
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
-.brand-ring:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-primary) 45%, transparent);
+/* Refined Shimmer Skeleton */
+@keyframes obsidian-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer-card {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.02) 25%,
+    rgba(255, 255, 255, 0.06) 50%,
+    rgba(255, 255, 255, 0.02) 75%
+  );
+  background-size: 200% 100%;
+  animation: obsidian-shimmer 1.6s ease-in-out infinite;
+}
+
+:not(.dark) .shimmer-card {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.03) 25%,
+    rgba(15, 23, 42, 0.08) 50%,
+    rgba(15, 23, 42, 0.03) 75%
+  );
+  background-size: 200% 100%;
+  animation: obsidian-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Subtle Check-In Pop Micro-Interaction */
+@keyframes checkin-pop {
+  0% {
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-checkin-pop {
+  animation: checkin-pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(161, 161, 170, 0.25);
   border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.42);
 }
 
 /* ============================================================================
@@ -64,7 +161,6 @@
     print-color-adjust: exact;
   }
 
-  /* Hide everything except the active thermal receipt print container */
   body * {
     visibility: hidden !important;
   }
