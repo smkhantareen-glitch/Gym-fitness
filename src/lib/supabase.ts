@@ -1,7 +1,19 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Section } from '@/types/database';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
+/**
+ * Sanitizes VITE_SUPABASE_URL so only the base project URL (e.g. https://xxxx.supabase.co)
+ * is passed to createClient — stripping whitespace, trailing slashes, and accidental
+ * /rest/v1, /auth/v1, /storage/v1, /realtime/v1, or /functions/v1 suffixes.
+ */
+export function sanitizeSupabaseUrl(raw?: string): string {
+  if (!raw) return '';
+  let cleaned = raw.trim().replace(/\/+$/, '');
+  cleaned = cleaned.replace(/\/(rest|auth|storage|realtime|functions)\/v1(\/.*)?$/i, '');
+  return cleaned.replace(/\/+$/, '');
+}
+
+const supabaseUrl = sanitizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL as string | undefined);
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
 
 export const isSupabaseConfigured =

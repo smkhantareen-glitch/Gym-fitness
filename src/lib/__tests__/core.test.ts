@@ -6,6 +6,7 @@ import {
   getMemberEffectiveStatus,
 } from '@/lib/dateUtils';
 import { buildWhatsAppUrl, formatWhatsAppNumber } from '@/lib/whatsapp';
+import { sanitizeSupabaseUrl } from '@/lib/supabase';
 
 describe('Membership Freeze/Unfreeze & Status Logic', () => {
   it('computes accurate end_date extension and cumulative frozen_days on unfreeze', () => {
@@ -56,5 +57,18 @@ describe('WhatsApp wa.me Zero-Cost Reminder Links', () => {
     const url = buildWhatsAppUrl('03001234567', 'Receipt #FEE-01\nPaid: Rs. 4,500', '92');
     expect(url).toContain('https://wa.me/923001234567?text=');
     expect(url).toContain(encodeURIComponent('Receipt #FEE-01'));
+  });
+});
+
+describe('Supabase URL Sanitization', () => {
+  it('strips whitespace, trailing slashes, and /rest/v1 or /auth/v1 suffixes', () => {
+    const base = 'https://mzzbbrvodvwiqpbduxbx.supabase.co';
+    expect(sanitizeSupabaseUrl(`  ${base}/rest/v1/  `)).toBe(base);
+    expect(sanitizeSupabaseUrl(`${base}/rest/v1`)).toBe(base);
+    expect(sanitizeSupabaseUrl(`${base}/auth/v1/`)).toBe(base);
+    expect(sanitizeSupabaseUrl(`${base}/storage/v1/object`)).toBe(base);
+    expect(sanitizeSupabaseUrl(`${base}///`)).toBe(base);
+    expect(sanitizeSupabaseUrl(base)).toBe(base);
+    expect(sanitizeSupabaseUrl('')).toBe('');
   });
 });
