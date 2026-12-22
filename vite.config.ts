@@ -4,21 +4,26 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
 
+const isElectron = process.env.ELECTRON === 'true';
+const basePath = isElectron ? './' : '/Gym-fitness/';
+
 export default defineConfig({
-  base: '/Gym-fitness/',
+  base: basePath,
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false,
+      disable: isElectron,
       includeAssets: ['favicon.svg', 'icon-192.svg', 'icon-512.svg'],
       manifest: {
         id: '/Gym-fitness/',
         name: 'IronDojo Pro — Gym, Boxing & Karate Management',
         short_name: 'IronDojo Pro',
         description: 'Offline-first Gym, Boxing & Karate management PWA for Staff & Owners',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#09090B',
+        background_color: '#09090B',
         display: 'standalone',
         orientation: 'any',
         scope: '/Gym-fitness/',
@@ -67,7 +72,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor: ['react', 'react-dom'],
           supabase: ['@supabase/supabase-js'],
           dexie: ['dexie', 'dexie-react-hooks'],
           xlsx: ['xlsx'],

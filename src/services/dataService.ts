@@ -33,6 +33,40 @@ import type {
 
 const canUseRemote = () => Boolean(isSupabaseConfigured && supabase && navigator.onLine);
 
+// Explicit minimal column projections (avoid select('*') over 4,000+ rows)
+const MEMBER_COLUMNS =
+  'id, member_code, section, full_name, phone, email, gender, dob, address, emergency_contact, photo_url, status, current_plan_id, plan_name, start_date, end_date, frozen_at, frozen_days, freeze_reason, total_fee, paid_amount, due_amount, has_pt_addon, notes, client_sync_id, created_at, updated_at';
+
+const MEMBER_STATS_COLUMNS =
+  'id, member_code, section, full_name, phone, status, end_date, frozen_days, due_amount';
+
+const FREEZE_LOG_COLUMNS =
+  'id, member_id, section, frozen_at, unfrozen_at, days_frozen, reason, performed_by, client_sync_id, created_at';
+
+const PLAN_COLUMNS =
+  'id, section, name, duration_type, duration_days, price, admission_fee, pt_addon_fee, is_active, created_at';
+
+const PAYMENT_COLUMNS =
+  'id, receipt_no, member_id, section, plan_id, plan_name, plan_fee, admission_fee, pt_addon_fee, discount, net_amount, amount_paid, due_after, payment_method, notes, collected_by, paid_at, client_sync_id';
+
+const ATTENDANCE_COLUMNS =
+  'id, member_id, section, check_in_date, checked_in_at, marked_by, status_snapshot, due_snapshot, client_sync_id';
+
+const LOCKER_COLUMNS =
+  'id, locker_number, section, status, member_id, monthly_fee, assigned_at, expires_at, notes, updated_at';
+
+const PRODUCT_COLUMNS =
+  'id, sku, name, category, section, price, cost_price, stock_qty, low_stock_threshold, is_active, updated_at';
+
+const POS_SALE_COLUMNS =
+  'id, receipt_no, section, member_id, customer_name, items, subtotal, discount, total_amount, payment_method, sold_by, sold_at, client_sync_id';
+
+const EXPENSE_COLUMNS =
+  'id, section, category, title, amount, expense_date, payment_method, notes, recorded_by, client_sync_id, created_at';
+
+const BRANDING_COLUMNS =
+  'id, gym_name, logo_url, primary_color, receipt_footer, address, phone, currency_symbol, whatsapp_country_code, updated_at';
+
 // ============================================================================
 // MEMBERS (Server-side search + 50 rows/page pagination optimized for 4,000+)
 // ============================================================================
@@ -69,7 +103,7 @@ export async function fetchMembersPage({
   if (canUseRemote() && supabase) {
     let query = supabase
       .from('members')
-      .select('*', { count: 'exact' })
+      .select(MEMBER_COLUMNS, { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(from, to);
 
@@ -365,7 +399,7 @@ export async function fetchMemberFreezeLogs(memberId: string): Promise<FreezeLog
   if (canUseRemote() && supabase) {
     const { data } = await supabase
       .from('member_freeze_logs')
-      .select('*')
+      .select(FREEZE_LOG_COLUMNS)
       .eq('member_id', memberId)
       .order('created_at', { ascending: false });
     if (data) return data as FreezeLog[];
@@ -379,7 +413,7 @@ export async function fetchMemberFreezeLogs(memberId: string): Promise<FreezeLog
 // ============================================================================
 export async function fetchPlans(section: SectionFilter): Promise<Plan[]> {
   if (canUseRemote() && supabase) {
-    let q = supabase.from('plans').select('*').order('section').order('duration_days');
+    let q = supabase.from('plans').select(PLAN_COLUMNS).order('section').order('duration_days');
     if (section !== 'all') q = q.eq('section', section);
     const { data } = await q;
     if (data) {
@@ -542,7 +576,7 @@ export async function fetchRecentPayments(section: SectionFilter, limit = 100): 
   if (canUseRemote() && supabase) {
     let q = supabase
       .from('payments')
-      .select('*, members(full_name, member_code, phone)')
+      .select(`${PAYMENT_COLUMNS}, members(full_name, member_code, phone)`)
       .order('paid_at', { ascending: false })
       .limit(limit);
     if (section !== 'all') q = q.eq('section', section);
@@ -583,9 +617,9 @@ export async function searchMembersFastLocal(
       ? await db.members.toArray()
       : await db.members.where('section').equals(section).toArray();
 
-  // If local cache hasn't hydrated yet after a fresh login, fetch live once
+  // If local cache hasn't hydrated yet after a fresh login, fetch live once with full fields
   if (all.length === 0 && canUseRemote()) {
-    all = await fetchLiveMembersForStats(section);
+    all = await fetchLiveMembersForStats(section, true);
   }
 
   if (!q) {
@@ -647,7 +681,7 @@ export async function fetchTodayAttendance(section: SectionFilter, dateISO = tod
   if (canUseRemote() && supabase) {
     let q = supabase
       .from('attendance')
-      .select('*, members(full_name, member_code)')
+      .select(`${ATTENDANCE_COLUMNS}, members(full_name, member_code)`)
       .eq('check_in_date', dateISO)
       .order('checked_in_at', { ascending: false });
     if (section !== 'all') q = q.eq('section', section);
@@ -679,7 +713,7 @@ export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
   if (canUseRemote() && supabase) {
     let q = supabase
       .from('lockers')
-      .select('*, members(full_name, member_code)')
+      .select(`${LOCKER_COLUMNS}, members(full_name, member_code)`)
       .order('locker_number');
     if (section !== 'all') q = q.eq('section', section);
     const { data, error } = await q;
@@ -701,7 +735,7 @@ export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
     // Fallback to plain lockers query if relation embed fails
     if (error) {
       console.warn('Lockers join query failed, retrying plain select:', error.message);
-      let plainQ = supabase.from('lockers').select('*').order('locker_number');
+      let plainQ = supabase.from('lockers').select(LOCKER_COLUMNS).order('locker_number');
       if (section !== 'all') plainQ = plainQ.eq('section', section);
       const { data: plainData, error: plainErr } = await plainQ;
       if (!plainErr && plainData) {
@@ -761,7 +795,7 @@ export async function saveLocker(locker: Locker): Promise<Locker> {
 // ============================================================================
 export async function fetchProducts(section: SectionFilter): Promise<SupplementProduct[]> {
   if (canUseRemote() && supabase) {
-    let q = supabase.from('supplements_products').select('*').order('name');
+    let q = supabase.from('supplements_products').select(PRODUCT_COLUMNS).order('name');
     if (section !== 'all') q = q.eq('section', section);
     const { data, error } = await q;
     if (error) {
@@ -879,7 +913,7 @@ export async function recordPosSale(params: {
 
 export async function fetchPosSales(section: SectionFilter, limit = 100): Promise<PosSale[]> {
   if (canUseRemote() && supabase) {
-    let q = supabase.from('pos_sales').select('*').order('sold_at', { ascending: false }).limit(limit);
+    let q = supabase.from('pos_sales').select(POS_SALE_COLUMNS).order('sold_at', { ascending: false }).limit(limit);
     if (section !== 'all') q = q.eq('section', section);
     const { data } = await q;
     if (data) {
@@ -903,7 +937,7 @@ export async function fetchExpenses(monthISO: string, section: SectionFilter): P
   if (canUseRemote() && supabase) {
     let q = supabase
       .from('expenses')
-      .select('*')
+      .select(EXPENSE_COLUMNS)
       .gte('expense_date', start)
       .lte('expense_date', end)
       .order('expense_date', { ascending: false });
@@ -973,17 +1007,17 @@ export async function fetchProfitLossSummary(
     const [pRes, sRes, eRes] = await Promise.all([
       supabase
         .from('payments')
-        .select('*')
+        .select('section, amount_paid, paid_at')
         .gte('paid_at', `${start}T00:00:00Z`)
         .lte('paid_at', `${end}T23:59:59Z`),
       supabase
         .from('pos_sales')
-        .select('*')
+        .select('section, total_amount, sold_at')
         .gte('sold_at', `${start}T00:00:00Z`)
         .lte('sold_at', `${end}T23:59:59Z`),
       supabase
         .from('expenses')
-        .select('*')
+        .select('section, category, amount, expense_date')
         .gte('expense_date', start)
         .lte('expense_date', end),
     ]);
@@ -1082,7 +1116,11 @@ export async function fetchProfitLossSummary(
 // ============================================================================
 export async function fetchBrandingSettings(): Promise<BrandingSettings> {
   if (canUseRemote() && supabase) {
-    const { data } = await supabase.from('branding_settings').select('*').eq('id', 1).maybeSingle();
+    const { data } = await supabase
+      .from('branding_settings')
+      .select(BRANDING_COLUMNS)
+      .eq('id', 1)
+      .maybeSingle();
     if (data) {
       await db.branding.put(data as BrandingSettings);
       return data as BrandingSettings;
@@ -1169,7 +1207,10 @@ async function fetchRecentAttendanceForTrend(
   );
 }
 
-async function fetchLiveMembersForStats(section: SectionFilter): Promise<Member[]> {
+async function fetchLiveMembersForStats(
+  section: SectionFilter,
+  includeFullFields = false
+): Promise<Member[]> {
   if (canUseRemote() && supabase) {
     const collected: Member[] = [];
     const pageSize = 1000;
@@ -1178,7 +1219,7 @@ async function fetchLiveMembersForStats(section: SectionFilter): Promise<Member[
     for (let offset = 0; offset < 10000; offset += pageSize) {
       let q = supabase
         .from('members')
-        .select('*')
+        .select(includeFullFields ? MEMBER_COLUMNS : MEMBER_STATS_COLUMNS)
         .order('created_at', { ascending: false })
         .range(offset, offset + pageSize - 1);
       if (section !== 'all') q = q.eq('section', section);
@@ -1190,12 +1231,12 @@ async function fetchLiveMembersForStats(section: SectionFilter): Promise<Member[
         break;
       }
       if (!data || data.length === 0) break;
-      collected.push(...(data as Member[]));
+      collected.push(...(data as unknown as Member[]));
       if (data.length < pageSize) break;
     }
 
     if (!failed) {
-      if (collected.length > 0) {
+      if (includeFullFields && collected.length > 0) {
         await db.members.bulkPut(collected).catch(() => {});
       }
       return collected;

@@ -1,17 +1,46 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { PwaUpdateToast } from '@/components/PwaUpdateToast';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { BrandingProvider } from '@/contexts/BrandingContext';
 import { SyncProvider } from '@/contexts/SyncContext';
-import { AttendanceScreen } from '@/screens/AttendanceScreen';
-import { BrandingSettingsScreen } from '@/screens/BrandingSettingsScreen';
 import { DashboardScreen, type NavTab } from '@/screens/DashboardScreen';
-import { ExpensesProfitLossScreen } from '@/screens/ExpensesProfitLossScreen';
-import { LockersScreen } from '@/screens/LockersScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
-import { MembersScreen } from '@/screens/MembersScreen';
-import { PlansFeesScreen } from '@/screens/PlansFeesScreen';
-import { PosSupplementsScreen } from '@/screens/PosSupplementsScreen';
+
+const AttendanceScreen = lazy(() =>
+  import('@/screens/AttendanceScreen').then((m) => ({ default: m.AttendanceScreen }))
+);
+const MembersScreen = lazy(() =>
+  import('@/screens/MembersScreen').then((m) => ({ default: m.MembersScreen }))
+);
+const PlansFeesScreen = lazy(() =>
+  import('@/screens/PlansFeesScreen').then((m) => ({ default: m.PlansFeesScreen }))
+);
+const LockersScreen = lazy(() =>
+  import('@/screens/LockersScreen').then((m) => ({ default: m.LockersScreen }))
+);
+const PosSupplementsScreen = lazy(() =>
+  import('@/screens/PosSupplementsScreen').then((m) => ({ default: m.PosSupplementsScreen }))
+);
+const ExpensesProfitLossScreen = lazy(() =>
+  import('@/screens/ExpensesProfitLossScreen').then((m) => ({
+    default: m.ExpensesProfitLossScreen,
+  }))
+);
+const BrandingSettingsScreen = lazy(() =>
+  import('@/screens/BrandingSettingsScreen').then((m) => ({ default: m.BrandingSettingsScreen }))
+);
+
+const ScreenFallback: React.FC = () => (
+  <div className="space-y-4">
+    <div className="surface-card shimmer-card h-20 rounded-2xl" />
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="surface-card shimmer-card h-40 rounded-2xl" />
+      <div className="surface-card shimmer-card h-40 rounded-2xl" />
+      <div className="surface-card shimmer-card h-40 rounded-2xl" />
+    </div>
+  </div>
+);
 
 const AuthenticatedApp: React.FC = () => {
   const { profile, loading, isOwner } = useAuth();
@@ -38,14 +67,16 @@ const AuthenticatedApp: React.FC = () => {
 
   return (
     <AppShell activeTab={activeTab} onSelectTab={setActiveTab}>
-      {activeTab === 'dashboard' && <DashboardScreen onNavigate={setActiveTab} />}
-      {activeTab === 'attendance' && <AttendanceScreen />}
-      {activeTab === 'members' && <MembersScreen />}
-      {activeTab === 'plans' && <PlansFeesScreen onNavigate={setActiveTab} />}
-      {activeTab === 'lockers' && <LockersScreen />}
-      {activeTab === 'pos' && <PosSupplementsScreen />}
-      {activeTab === 'expenses' && isOwner && <ExpensesProfitLossScreen />}
-      {activeTab === 'branding' && isOwner && <BrandingSettingsScreen />}
+      <Suspense fallback={<ScreenFallback />}>
+        {activeTab === 'dashboard' && <DashboardScreen onNavigate={setActiveTab} />}
+        {activeTab === 'attendance' && <AttendanceScreen />}
+        {activeTab === 'members' && <MembersScreen />}
+        {activeTab === 'plans' && <PlansFeesScreen onNavigate={setActiveTab} />}
+        {activeTab === 'lockers' && <LockersScreen />}
+        {activeTab === 'pos' && <PosSupplementsScreen />}
+        {activeTab === 'expenses' && isOwner && <ExpensesProfitLossScreen />}
+        {activeTab === 'branding' && isOwner && <BrandingSettingsScreen />}
+      </Suspense>
     </AppShell>
   );
 };
@@ -55,6 +86,7 @@ export const App: React.FC = () => (
     <BrandingProvider>
       <SyncProvider>
         <AuthenticatedApp />
+        <PwaUpdateToast />
       </SyncProvider>
     </BrandingProvider>
   </AuthProvider>

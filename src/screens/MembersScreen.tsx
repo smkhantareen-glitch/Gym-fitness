@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   Banknote,
   ChevronLeft,
@@ -12,17 +12,29 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { BulkImportModal } from '@/components/BulkImportModal';
-import { CollectFeeModal, FreezeMemberModal } from '@/components/FeeAndFreezeModals';
-import { MemberFormModal } from '@/components/MemberFormModal';
 import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
-import { ThermalReceiptModal } from '@/components/ThermalReceiptModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { formatCurrency, formatDateShort } from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import { fetchMembersPage } from '@/services/dataService';
 import type { Member, MemberStatusFilter, ReceiptData } from '@/types/database';
+
+const BulkImportModal = lazy(() =>
+  import('@/components/BulkImportModal').then((m) => ({ default: m.BulkImportModal }))
+);
+const MemberFormModal = lazy(() =>
+  import('@/components/MemberFormModal').then((m) => ({ default: m.MemberFormModal }))
+);
+const CollectFeeModal = lazy(() =>
+  import('@/components/FeeAndFreezeModals').then((m) => ({ default: m.CollectFeeModal }))
+);
+const FreezeMemberModal = lazy(() =>
+  import('@/components/FeeAndFreezeModals').then((m) => ({ default: m.FreezeMemberModal }))
+);
+const ThermalReceiptModal = lazy(() =>
+  import('@/components/ThermalReceiptModal').then((m) => ({ default: m.ThermalReceiptModal }))
+);
 
 const PAGE_SIZE = 50;
 
@@ -52,7 +64,7 @@ export const MembersScreen: React.FC = () => {
     const t = window.setTimeout(() => {
       setDebouncedSearch(searchInput);
       setPage(1);
-    }, 220);
+    }, 250);
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
@@ -226,6 +238,7 @@ export const MembersScreen: React.FC = () => {
                                 src={m.photo_url}
                                 alt={m.full_name}
                                 loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -358,49 +371,51 @@ export const MembersScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Modals */}
-      {editingMember !== undefined && (
-        <MemberFormModal
-          member={editingMember}
-          onClose={() => setEditingMember(undefined)}
-          onSaved={() => {
-            setEditingMember(undefined);
-            void loadPage();
-          }}
-        />
-      )}
+      {/* Lazy-Loaded Modals (xlsx & forms load on demand) */}
+      <Suspense fallback={null}>
+        {editingMember !== undefined && (
+          <MemberFormModal
+            member={editingMember}
+            onClose={() => setEditingMember(undefined)}
+            onSaved={() => {
+              setEditingMember(undefined);
+              void loadPage();
+            }}
+          />
+        )}
 
-      {importOpen && (
-        <BulkImportModal
-          onClose={() => setImportOpen(false)}
-          onImported={() => void loadPage()}
-        />
-      )}
+        {importOpen && (
+          <BulkImportModal
+            onClose={() => setImportOpen(false)}
+            onImported={() => void loadPage()}
+          />
+        )}
 
-      {feeMember && (
-        <CollectFeeModal
-          member={feeMember}
-          onClose={() => setFeeMember(null)}
-          onCompleted={(_updated, newReceipt) => {
-            setFeeMember(null);
-            setReceipt(newReceipt);
-            void loadPage();
-          }}
-        />
-      )}
+        {feeMember && (
+          <CollectFeeModal
+            member={feeMember}
+            onClose={() => setFeeMember(null)}
+            onCompleted={(_updated, newReceipt) => {
+              setFeeMember(null);
+              setReceipt(newReceipt);
+              void loadPage();
+            }}
+          />
+        )}
 
-      {freezeTarget && (
-        <FreezeMemberModal
-          member={freezeTarget}
-          onClose={() => setFreezeTarget(null)}
-          onUpdated={() => {
-            setFreezeTarget(null);
-            void loadPage();
-          }}
-        />
-      )}
+        {freezeTarget && (
+          <FreezeMemberModal
+            member={freezeTarget}
+            onClose={() => setFreezeTarget(null)}
+            onUpdated={() => {
+              setFreezeTarget(null);
+              void loadPage();
+            }}
+          />
+        )}
 
-      <ThermalReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+        {receipt && <ThermalReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />}
+      </Suspense>
     </div>
   );
 };

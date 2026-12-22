@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import * as XLSX from 'xlsx';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BarChart3,
   Download,
@@ -9,8 +8,11 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { ProfitLossSectionChart } from '@/components/AnalyticsCharts';
 import { SectionBadge } from '@/components/StatusBadge';
+
+const ProfitLossSectionChart = lazy(() =>
+  import('@/components/AnalyticsCharts').then((m) => ({ default: m.ProfitLossSectionChart }))
+);
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { currentMonthISO, formatCurrency, formatDateShort, todayISO } from '@/lib/dateUtils';
@@ -89,8 +91,9 @@ export const ExpensesProfitLossScreen: React.FC = () => {
     await loadReport();
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!summary) return;
+    const XLSX = await import('xlsx');
     const plRows = [
       { Metric: 'Month', Value: summary.month },
       { Metric: 'Section Filter', Value: summary.section.toUpperCase() },
@@ -153,7 +156,7 @@ export const ExpensesProfitLossScreen: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={handleExportExcel}
+            onClick={() => void handleExportExcel()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-semibold text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-400"
           >
             <Download className="h-4 w-4" /> Export Excel P&amp;L
@@ -327,7 +330,9 @@ export const ExpensesProfitLossScreen: React.FC = () => {
                 </span>
               </div>
             </div>
-            <ProfitLossSectionChart data={plChartData} currency={cur} />
+            <Suspense fallback={<div className="surface-elevated shimmer-card h-52 rounded-xl" />}>
+              <ProfitLossSectionChart data={plChartData} currency={cur} />
+            </Suspense>
 
             <div className="overflow-x-auto pt-2">
               <table className="w-full text-left text-xs">

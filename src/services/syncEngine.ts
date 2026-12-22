@@ -271,12 +271,15 @@ async function pushQueueItemToSupabase(item: SyncQueueItem): Promise<void> {
 export async function syncRemoteCacheToDexie(section: SectionFilter): Promise<number> {
   if (!isSupabaseConfigured || !supabase || !navigator.onLine) return 0;
 
+  const MEMBER_CACHE_COLUMNS =
+    'id, member_code, section, full_name, phone, email, gender, dob, address, emergency_contact, photo_url, status, current_plan_id, plan_name, start_date, end_date, frozen_at, frozen_days, freeze_reason, total_fee, paid_amount, due_amount, has_pt_addon, notes, client_sync_id, created_at, updated_at';
+
   let syncedMembers = 0;
   const pageSize = 1000;
   for (let offset = 0; offset < 10000; offset += pageSize) {
     let q = supabase
       .from('members')
-      .select('*')
+      .select(MEMBER_CACHE_COLUMNS)
       .order('updated_at', { ascending: false })
       .range(offset, offset + pageSize - 1);
 
@@ -286,23 +289,28 @@ export async function syncRemoteCacheToDexie(section: SectionFilter): Promise<nu
 
     const { data, error } = await q;
     if (error || !data || data.length === 0) break;
-    await db.members.bulkPut(data);
+    await db.members.bulkPut(data as never[]);
     syncedMembers += data.length;
     if (data.length < pageSize) break;
   }
 
-  // Sync plans, lockers, products, branding in parallel
+  // Sync plans, lockers, products, branding in parallel with explicit minimal columns
+  const PLAN_COLS = 'id, section, name, duration_type, duration_days, price, admission_fee, pt_addon_fee, is_active, created_at';
+  const LOCKER_COLS = 'id, locker_number, section, status, member_id, monthly_fee, assigned_at, expires_at, notes, updated_at';
+  const PROD_COLS = 'id, sku, name, category, section, price, cost_price, stock_qty, low_stock_threshold, is_active, updated_at';
+  const BRAND_COLS = 'id, gym_name, logo_url, primary_color, receipt_footer, address, phone, currency_symbol, whatsapp_country_code, updated_at';
+
   const [plansRes, lockersRes, productsRes, brandingRes] = await Promise.all([
     section === 'all'
-      ? supabase.from('plans').select('*')
-      : supabase.from('plans').select('*').eq('section', section),
+      ? supabase.from('plans').select(PLAN_COLS)
+      : supabase.from('plans').select(PLAN_COLS).eq('section', section),
     section === 'all'
-      ? supabase.from('lockers').select('*')
-      : supabase.from('lockers').select('*').eq('section', section),
+      ? supabase.from('lockers').select(LOCKER_COLS)
+      : supabase.from('lockers').select(LOCKER_COLS).eq('section', section),
     section === 'all'
-      ? supabase.from('supplements_products').select('*')
-      : supabase.from('supplements_products').select('*').eq('section', section),
-    supabase.from('branding_settings').select('*').eq('id', 1).maybeSingle(),
+      ? supabase.from('supplements_products').select(PROD_COLS)
+      : supabase.from('supplements_products').select(PROD_COLS).eq('section', section),
+    supabase.from('branding_settings').select(BRAND_COLS).eq('id', 1).maybeSingle(),
   ]);
 
   if (plansRes.data) await db.plans.bulkPut(plansRes.data);

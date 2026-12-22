@@ -1,0 +1,38 @@
+appId: com.irondojopro.desktop
+productName: IronDojo Pro
+copyright: Copyright © 2026 IronDojo Athletic Club
+
+npmRebuild: false
+nodeGypRebuild: false
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - build/icon.png
+  - build/icon.ico
+  - package.json
+  - "!node_modules/**/*"
+
+asar: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: "${productName}-Setup-${version}.${ext}"
+
+nsis:
+  oneClick: true
+  perMachine: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: IronDojo Pro
+  uninstallDisplayName: IronDojo Pro
+  deleteAppDataOnUninstall: false

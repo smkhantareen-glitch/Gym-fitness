@@ -145,6 +145,8 @@ export const AttendanceScreen: React.FC = () => {
                         <img
                           src={m.photo_url}
                           alt={m.full_name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       ) : (

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -12,11 +12,14 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import {
-  RevenueCheckinTrendChart,
-  SectionBreakdownChart,
-} from '@/components/AnalyticsCharts';
 import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
+
+const RevenueCheckinTrendChart = lazy(() =>
+  import('@/components/AnalyticsCharts').then((m) => ({ default: m.RevenueCheckinTrendChart }))
+);
+const SectionBreakdownChart = lazy(() =>
+  import('@/components/AnalyticsCharts').then((m) => ({ default: m.SectionBreakdownChart }))
+);
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { formatCurrency, formatDateShort } from '@/lib/dateUtils';
@@ -201,13 +204,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         </button>
       </div>
 
-      {/* Analytics Charts Row */}
+      {/* Analytics Charts Row (Lazy-loaded Recharts chunk) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <RevenueCheckinTrendChart data={stats.dailyTrend} currency={cur} />
+          <Suspense fallback={<div className="surface-card shimmer-card h-72 rounded-2xl" />}>
+            <RevenueCheckinTrendChart data={stats.dailyTrend} currency={cur} />
+          </Suspense>
         </div>
         <div className="lg:col-span-5">
-          <SectionBreakdownChart data={stats.sectionBreakdown} currency={cur} />
+          <Suspense fallback={<div className="surface-card shimmer-card h-72 rounded-2xl" />}>
+            <SectionBreakdownChart data={stats.sectionBreakdown} currency={cur} />
+          </Suspense>
         </div>
       </div>
 
