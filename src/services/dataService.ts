@@ -1,0 +1,1158 @@
+import { db, DEFAULT_BRANDING } from '@/db/dexie';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import {
+  addDaysISO,
+  computeUnfreezeExtension,
+  generateReceiptNo,
+  getMemberEffectiveStatus,
+  getMonthDateBounds,
+  normalizePhone,
+  todayISO,
+  uuidv4,
+} from '@/lib/dateUtils';
+import { enqueueSyncAction, flushSyncQueue } from '@/services/syncEngine';
+import type {
+  AttendanceRecord,
+  BrandingSettings,
+  Expense,
+  ExpenseCategory,
+  FreezeLog,
+  Locker,
+  Member,
+  MemberStatusFilter,
+  Payment,
+  PaymentMethod,
+  Plan,
+  PosSale,
+  PosSaleItem,
+  ProfitLossSummary,
+  Section,
+  SectionFilter,
+  SupplementProduct,
+} from '@/types/database';
+
+const canUseRemote = () => Boolean(isSupabaseConfigured && supabase && navigator.onLine);
+
+// ============================================================================
+// MEMBERS (Server-side search + 50 rows/page pagination optimized for 4,000+)
+// ============================================================================
+export interface MembersQueryParams {
+  section: SectionFilter;
+  status: MemberStatusFilter;
+  search: string;
+  page: number;
+  pageSize?: number;
+}
+
+export interface PaginatedMembersResult {
+  rows: Member[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  source: 'supabase' | 'dexie';
+}
+
+export async function fetchMembersPage({
+  section,
+  status,
+  search,
+  page,
+  pageSize = 50,
+}: MembersQueryParams): Promise<PaginatedMembersResult> {
+  const safePage = Math.max(1, page);
+  const from = (safePage - 1) * pageSize;
+  const to = from + pageSize - 1;
+  const q = search.trim();
+  const today = todayISO();
+  const soonDate = addDaysISO(today, 7);
+
+  if (canUseRemote() && supabase) {
+    let query = supabase
+      .from('members')
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (section !== 'all') {
+      query = query.eq('section', section);
+    }
+
+    if (status === 'frozen') {
+      query = query.eq('status', 'frozen');
+    } else if (status === 'expired') {
+      query = query.or(`status.eq.expired,and(status.neq.frozen,end_date.lt.${today})`);
+    } else if (status === 'due_soon') {
+      query = query.eq('status', 'active').gte('end_date', today).lte('end_date', soonDate);
+    } else if (status === 'active') {
+      query = query.eq('status', 'active').gte('end_date', today);
+    }
+
+    if (q) {
+      const escaped = q.replace(/[%_]/g, '');
+      query = query.or(
+        `full_name.ilike.%${escaped}%,phone.ilike.%${escaped}%,member_code.ilike.%${escaped}%`
+      );
+    }
+
+    const { data, count, error } = await query;
+    if (!error && data) {
+      // Mirror fetched page to Dexie silently
+      await db.members.bulkPut(data as Member[]).catch(() => {});
+      return {
+        rows: data as Member[],
+        totalCount: count ?? data.length,
+        page: safePage,
+        pageSize,
+        source: 'supabase',
+      };
+    }
+  }
+
+  // Offline or Local Preview fallback via Dexie
+  const all =
+    section === 'all'
+      ? await db.members.toArray()
+      : await db.members.where('section').equals(section).toArray();
+
+  const lower = q.toLowerCase();
+  const filtered = all
+    .filter((m) => {
+      if (status !== 'all') {
+        const eff = getMemberEffectiveStatus(m, today);
+        if (status === 'active') {
+          if (eff !== 'active' && eff !== 'due_soon') return false;
+        } else if (eff !== status) {
+          return false;
+        }
+      }
+      if (!lower) return true;
+      return (
+        m.full_name.toLowerCase().includes(lower) ||
+        m.phone.toLowerCase().includes(lower) ||
+        m.member_code.toLowerCase().includes(lower)
+      );
+    })
+    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+  return {
+    rows: filtered.slice(from, to + 1),
+    totalCount: filtered.length,
+    page: safePage,
+    pageSize,
+    source: 'dexie',
+  };
+}
+
+export async function saveMember(
+  input: Omit<Member, 'id' | 'client_sync_id' | 'created_at' | 'updated_at'> & {
+    id?: string;
+    client_sync_id?: string;
+  }
+): Promise<Member> {
+  const now = new Date().toISOString();
+  const existing = input.id ? await db.members.get(input.id) : undefined;
+  const member: Member = {
+    ...input,
+    id: input.id || uuidv4(),
+    client_sync_id: input.client_sync_id || existing?.client_sync_id || uuidv4(),
+    created_at: existing?.created_at || now,
+    updated_at: now,
+  };
+
+  await db.members.put(member);
+
+  if (canUseRemote() && supabase) {
+    const { error } = await supabase.from('members').upsert(member, {
+      onConflict: 'client_sync_id',
+    });
+    if (error) {
+      await enqueueSyncAction('member', member.client_sync_id, member as unknown as Record<string, unknown>);
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('member', member.client_sync_id, member as unknown as Record<string, unknown>);
+  }
+
+  return member;
+}
+
+export async function deleteMember(memberId: string): Promise<void> {
+  await db.members.delete(memberId);
+  if (canUseRemote() && supabase) {
+    await supabase.from('members').delete().eq('id', memberId);
+  }
+}
+
+export async function checkDuplicateMembers(
+  phones: string[],
+  codes: string[]
+): Promise<{ existingPhones: Set<string>; existingCodes: Set<string> }> {
+  const existingPhones = new Set<string>();
+  const existingCodes = new Set<string>();
+
+  if (canUseRemote() && supabase) {
+    const cleanPhones = Array.from(new Set(phones.filter(Boolean)));
+    const cleanCodes = Array.from(new Set(codes.filter(Boolean)));
+
+    for (let i = 0; i < cleanPhones.length; i += 200) {
+      const { data } = await supabase
+        .from('members')
+        .select('phone')
+        .in('phone', cleanPhones.slice(i, i + 200));
+      data?.forEach((r) => existingPhones.add(normalizePhone(r.phone)));
+    }
+    for (let i = 0; i < cleanCodes.length; i += 200) {
+      const { data } = await supabase
+        .from('members')
+        .select('member_code')
+        .in('member_code', cleanCodes.slice(i, i + 200));
+      data?.forEach((r) => existingCodes.add(r.member_code.toUpperCase()));
+    }
+  }
+
+  const localMembers = await db.members.toArray();
+  localMembers.forEach((m) => {
+    existingPhones.add(normalizePhone(m.phone));
+    existingCodes.add(m.member_code.toUpperCase());
+  });
+
+  return { existingPhones, existingCodes };
+}
+
+export async function bulkImportMembers(
+  members: Member[],
+  onProgress?: (done: number, total: number) => void
+): Promise<{ inserted: number; failed: number }> {
+  let inserted = 0;
+  let failed = 0;
+  const chunkSize = 150;
+
+  for (let i = 0; i < members.length; i += chunkSize) {
+    const chunk = members.slice(i, i + chunkSize);
+    await db.members.bulkPut(chunk);
+
+    if (canUseRemote() && supabase) {
+      const { error } = await supabase.from('members').upsert(chunk, {
+        onConflict: 'member_code',
+      });
+      if (error) {
+        failed += chunk.length;
+      } else {
+        inserted += chunk.length;
+      }
+    } else {
+      inserted += chunk.length;
+    }
+
+    onProgress?.(Math.min(i + chunk.length, members.length), members.length);
+  }
+
+  return { inserted, failed };
+}
+
+// ============================================================================
+// FREEZE / UNFREEZE (Accurate frozen_days tracking & end_date extension)
+// ============================================================================
+export async function freezeMember(
+  member: Member,
+  reason: string,
+  userId?: string
+): Promise<Member> {
+  const today = todayISO();
+  const syncId = uuidv4();
+  const updated: Member = {
+    ...member,
+    status: 'frozen',
+    frozen_at: today,
+    freeze_reason: reason || 'Member Hold Request',
+    updated_at: new Date().toISOString(),
+  };
+
+  const log: FreezeLog = {
+    id: uuidv4(),
+    member_id: member.id,
+    section: member.section,
+    frozen_at: today,
+    unfrozen_at: null,
+    days_frozen: 0,
+    reason: updated.freeze_reason,
+    performed_by: userId || null,
+    client_sync_id: syncId,
+    created_at: new Date().toISOString(),
+  };
+
+  await db.members.put(updated);
+  await db.freezeLogs.put(log);
+
+  if (canUseRemote() && supabase) {
+    const { data, error } = await supabase.rpc('freeze_member', {
+      p_member_id: member.id,
+      p_reason: updated.freeze_reason,
+      p_client_sync_id: syncId,
+    });
+    if (!error && data) {
+      await db.members.put(data as Member);
+      return data as Member;
+    }
+    if (error) {
+      await enqueueSyncAction('freeze', syncId, {
+        member_id: member.id,
+        reason: updated.freeze_reason,
+      });
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('freeze', syncId, {
+      member_id: member.id,
+      reason: updated.freeze_reason,
+    });
+  }
+
+  return updated;
+}
+
+export async function unfreezeMember(member: Member): Promise<{
+  member: Member;
+  daysExtended: number;
+}> {
+  const today = todayISO();
+  const syncId = uuidv4();
+  const { daysFrozenNow, newEndDate, totalFrozenDays } = computeUnfreezeExtension(member, today);
+
+  const updated: Member = {
+    ...member,
+    status: newEndDate >= today ? 'active' : 'expired',
+    end_date: newEndDate,
+    frozen_days: totalFrozenDays,
+    frozen_at: null,
+    freeze_reason: null,
+    updated_at: new Date().toISOString(),
+  };
+
+  await db.members.put(updated);
+
+  const openLogs = await db.freezeLogs
+    .where('member_id')
+    .equals(member.id)
+    .filter((l) => !l.unfrozen_at)
+    .toArray();
+  if (openLogs.length > 0) {
+    const latest = openLogs[openLogs.length - 1];
+    await db.freezeLogs.update(latest.id, {
+      unfrozen_at: today,
+      days_frozen: daysFrozenNow,
+    });
+  }
+
+  if (canUseRemote() && supabase) {
+    const { data, error } = await supabase.rpc('unfreeze_member', {
+      p_member_id: member.id,
+      p_client_sync_id: syncId,
+    });
+    if (!error && data) {
+      await db.members.put(data as Member);
+      return { member: data as Member, daysExtended: daysFrozenNow };
+    }
+    if (error) {
+      await enqueueSyncAction('unfreeze', syncId, { member_id: member.id });
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('unfreeze', syncId, { member_id: member.id });
+  }
+
+  return { member: updated, daysExtended: daysFrozenNow };
+}
+
+export async function fetchMemberFreezeLogs(memberId: string): Promise<FreezeLog[]> {
+  if (canUseRemote() && supabase) {
+    const { data } = await supabase
+      .from('member_freeze_logs')
+      .select('*')
+      .eq('member_id', memberId)
+      .order('created_at', { ascending: false });
+    if (data) return data as FreezeLog[];
+  }
+  const logs = await db.freezeLogs.where('member_id').equals(memberId).toArray();
+  return logs.sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+// ============================================================================
+// PLANS & FEE PAYMENTS
+// ============================================================================
+export async function fetchPlans(section: SectionFilter): Promise<Plan[]> {
+  if (canUseRemote() && supabase) {
+    let q = supabase.from('plans').select('*').order('section').order('duration_days');
+    if (section !== 'all') q = q.eq('section', section);
+    const { data } = await q;
+    if (data) {
+      await db.plans.bulkPut(data as Plan[]).catch(() => {});
+      return data as Plan[];
+    }
+  }
+  const list =
+    section === 'all'
+      ? await db.plans.toArray()
+      : await db.plans.where('section').equals(section).toArray();
+  return list.sort((a, b) => a.duration_days - b.duration_days);
+}
+
+export async function savePlan(plan: Omit<Plan, 'id'> & { id?: string }): Promise<Plan> {
+  const record: Plan = {
+    ...plan,
+    id: plan.id || uuidv4(),
+  };
+  await db.plans.put(record);
+  if (canUseRemote() && supabase) {
+    await supabase.from('plans').upsert(record, { onConflict: 'id' });
+  }
+  return record;
+}
+
+export async function deletePlan(planId: string): Promise<void> {
+  await db.plans.delete(planId);
+  if (canUseRemote() && supabase) {
+    await supabase.from('plans').delete().eq('id', planId);
+  }
+}
+
+export interface CollectFeeInput {
+  member: Member;
+  plan?: Plan | null;
+  isDueOnlyPayment: boolean;
+  includeAdmission: boolean;
+  includePtAddon: boolean;
+  discount: number;
+  amountPaid: number;
+  paymentMethod: PaymentMethod;
+  notes?: string;
+  collectedBy?: string;
+}
+
+export async function collectMemberPayment(
+  input: CollectFeeInput
+): Promise<{ payment: Payment; updatedMember: Member }> {
+  const { member, plan, isDueOnlyPayment } = input;
+  const today = todayISO();
+  const syncId = uuidv4();
+
+  const planFee = isDueOnlyPayment ? 0 : plan?.price ?? 0;
+  const admissionFee = !isDueOnlyPayment && input.includeAdmission ? plan?.admission_fee ?? 0 : 0;
+  const ptFee = !isDueOnlyPayment && input.includePtAddon ? plan?.pt_addon_fee ?? 0 : 0;
+  const gross = isDueOnlyPayment ? member.due_amount : planFee + admissionFee + ptFee;
+  const discount = Math.min(gross, Math.max(0, input.discount));
+  const netAmount = Math.max(0, gross - discount);
+  const amountPaid = Math.max(0, input.amountPaid);
+
+  const dueAfter = isDueOnlyPayment
+    ? Math.max(0, member.due_amount - discount - amountPaid)
+    : Math.max(0, member.due_amount + netAmount - amountPaid);
+
+  let newStart = member.start_date;
+  let newEnd = member.end_date;
+  let newStatus = member.status;
+
+  if (!isDueOnlyPayment && plan) {
+    const baseDate = member.end_date >= today && member.status === 'active' ? member.end_date : today;
+    newStart = member.end_date >= today && member.status === 'active' ? member.start_date : today;
+    newEnd = addDaysISO(baseDate, plan.duration_days);
+    newStatus = 'active';
+  }
+
+  const updatedMember: Member = {
+    ...member,
+    current_plan_id: plan?.id ?? member.current_plan_id,
+    plan_name: plan?.name ?? member.plan_name,
+    start_date: newStart,
+    end_date: newEnd,
+    status: newStatus,
+    has_pt_addon: isDueOnlyPayment ? member.has_pt_addon : input.includePtAddon,
+    total_fee: isDueOnlyPayment ? member.total_fee : member.total_fee + netAmount,
+    paid_amount: member.paid_amount + amountPaid,
+    due_amount: dueAfter,
+    updated_at: new Date().toISOString(),
+  };
+
+  const payment: Payment = {
+    id: uuidv4(),
+    receipt_no: generateReceiptNo('FEE'),
+    member_id: member.id,
+    member_name: member.full_name,
+    member_code: member.member_code,
+    member_phone: member.phone,
+    section: member.section,
+    plan_id: plan?.id ?? null,
+    plan_name: isDueOnlyPayment ? 'Due Balance Payment' : plan?.name ?? 'Fee Payment',
+    plan_fee: planFee,
+    admission_fee: admissionFee,
+    pt_addon_fee: ptFee,
+    discount,
+    net_amount: netAmount,
+    amount_paid: amountPaid,
+    due_after: dueAfter,
+    payment_method: input.paymentMethod,
+    notes: input.notes || null,
+    collected_by: input.collectedBy || null,
+    paid_at: new Date().toISOString(),
+    client_sync_id: syncId,
+  };
+
+  await db.members.put(updatedMember);
+  await db.payments.put(payment);
+
+  if (canUseRemote() && supabase) {
+    const { error: mErr } = await supabase
+      .from('members')
+      .upsert(updatedMember, { onConflict: 'client_sync_id' });
+    const { error: pErr } = await supabase.from('payments').upsert(
+      {
+        id: payment.id,
+        receipt_no: payment.receipt_no,
+        member_id: payment.member_id,
+        section: payment.section,
+        plan_id: payment.plan_id,
+        plan_name: payment.plan_name,
+        plan_fee: payment.plan_fee,
+        admission_fee: payment.admission_fee,
+        pt_addon_fee: payment.pt_addon_fee,
+        discount: payment.discount,
+        net_amount: payment.net_amount,
+        amount_paid: payment.amount_paid,
+        due_after: payment.due_after,
+        payment_method: payment.payment_method,
+        notes: payment.notes,
+        collected_by: payment.collected_by,
+        paid_at: payment.paid_at,
+        client_sync_id: payment.client_sync_id,
+      },
+      { onConflict: 'client_sync_id' }
+    );
+    if (mErr) {
+      await enqueueSyncAction('member', updatedMember.client_sync_id, updatedMember as unknown as Record<string, unknown>);
+    }
+    if (pErr) {
+      await enqueueSyncAction('payment', payment.client_sync_id, payment as unknown as Record<string, unknown>);
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('member', updatedMember.client_sync_id, updatedMember as unknown as Record<string, unknown>);
+    await enqueueSyncAction('payment', payment.client_sync_id, payment as unknown as Record<string, unknown>);
+  }
+
+  return { payment, updatedMember };
+}
+
+export async function fetchRecentPayments(section: SectionFilter, limit = 100): Promise<Payment[]> {
+  if (canUseRemote() && supabase) {
+    let q = supabase
+      .from('payments')
+      .select('*, members(full_name, member_code, phone)')
+      .order('paid_at', { ascending: false })
+      .limit(limit);
+    if (section !== 'all') q = q.eq('section', section);
+    const { data } = await q;
+    if (data) {
+      const normalized = data.map((row: Record<string, unknown>) => {
+        const m = row.members as { full_name?: string; member_code?: string; phone?: string } | null;
+        return {
+          ...(row as unknown as Payment),
+          member_name: m?.full_name || (row.member_name as string | undefined),
+          member_code: m?.member_code || (row.member_code as string | undefined),
+          member_phone: m?.phone || (row.member_phone as string | undefined),
+        };
+      });
+      await db.payments.bulkPut(normalized).catch(() => {});
+      return normalized;
+    }
+  }
+
+  const list =
+    section === 'all'
+      ? await db.payments.toArray()
+      : await db.payments.where('section').equals(section).toArray();
+  return list.sort((a, b) => b.paid_at.localeCompare(a.paid_at)).slice(0, limit);
+}
+
+// ============================================================================
+// MANUAL ATTENDANCE (<200ms offline-first check-in + Dexie sync queue)
+// ============================================================================
+export async function searchMembersFastLocal(
+  section: SectionFilter,
+  query: string,
+  limit = 40
+): Promise<Member[]> {
+  const q = query.trim().toLowerCase();
+  const all =
+    section === 'all'
+      ? await db.members.toArray()
+      : await db.members.where('section').equals(section).toArray();
+
+  if (!q) {
+    return all.slice(0, limit);
+  }
+
+  const results: Member[] = [];
+  for (const m of all) {
+    if (
+      m.member_code.toLowerCase().includes(q) ||
+      m.full_name.toLowerCase().includes(q) ||
+      m.phone.toLowerCase().includes(q)
+    ) {
+      results.push(m);
+      if (results.length >= limit) break;
+    }
+  }
+  return results;
+}
+
+export async function markMemberAttendance(
+  member: Member,
+  markedBy?: string
+): Promise<AttendanceRecord> {
+  const today = todayISO();
+  const syncId = uuidv4();
+  const effStatus = getMemberEffectiveStatus(member, today);
+
+  const record: AttendanceRecord = {
+    id: uuidv4(),
+    member_id: member.id,
+    member_name: member.full_name,
+    member_code: member.member_code,
+    section: member.section,
+    check_in_date: today,
+    checked_in_at: new Date().toISOString(),
+    marked_by: markedBy || null,
+    status_snapshot: effStatus,
+    due_snapshot: member.due_amount,
+    client_sync_id: syncId,
+    synced: !isSupabaseConfigured,
+  };
+
+  // Instant write to IndexedDB (<5ms)
+  await db.attendance.put(record);
+
+  if (isSupabaseConfigured) {
+    await enqueueSyncAction('attendance', syncId, record as unknown as Record<string, unknown>);
+    if (navigator.onLine) {
+      // Non-blocking background flush with duplicate-safe upsert on client_sync_id
+      void flushSyncQueue();
+    }
+  }
+
+  return record;
+}
+
+export async function fetchTodayAttendance(section: SectionFilter, dateISO = todayISO()): Promise<AttendanceRecord[]> {
+  if (canUseRemote() && supabase) {
+    let q = supabase
+      .from('attendance')
+      .select('*, members(full_name, member_code)')
+      .eq('check_in_date', dateISO)
+      .order('checked_in_at', { ascending: false });
+    if (section !== 'all') q = q.eq('section', section);
+    const { data } = await q;
+    if (data) {
+      const normalized = data.map((row: Record<string, unknown>) => {
+        const m = row.members as { full_name?: string; member_code?: string } | null;
+        return {
+          ...(row as unknown as AttendanceRecord),
+          member_name: m?.full_name || (row.member_name as string | undefined),
+          member_code: m?.member_code || (row.member_code as string | undefined),
+          synced: true,
+        };
+      });
+      await db.attendance.bulkPut(normalized).catch(() => {});
+    }
+  }
+
+  const local = await db.attendance.where('check_in_date').equals(dateISO).toArray();
+  return local
+    .filter((a) => section === 'all' || a.section === section)
+    .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at));
+}
+
+// ============================================================================
+// LOCKERS
+// ============================================================================
+export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
+  if (canUseRemote() && supabase) {
+    let q = supabase
+      .from('lockers')
+      .select('*, members(full_name, member_code)')
+      .order('locker_number');
+    if (section !== 'all') q = q.eq('section', section);
+    const { data } = await q;
+    if (data) {
+      const normalized = data.map((row: Record<string, unknown>) => {
+        const m = row.members as { full_name?: string; member_code?: string } | null;
+        return {
+          ...(row as unknown as Locker),
+          member_name: m?.full_name ?? null,
+          member_code: m?.member_code ?? null,
+        };
+      });
+      await db.lockers.bulkPut(normalized).catch(() => {});
+      return normalized;
+    }
+  }
+
+  const list =
+    section === 'all'
+      ? await db.lockers.toArray()
+      : await db.lockers.where('section').equals(section).toArray();
+  return list.sort((a, b) => a.locker_number.localeCompare(b.locker_number));
+}
+
+export async function saveLocker(locker: Locker): Promise<Locker> {
+  const updated: Locker = { ...locker, updated_at: new Date().toISOString() };
+  await db.lockers.put(updated);
+
+  if (canUseRemote() && supabase) {
+    const { error } = await supabase.from('lockers').upsert(
+      {
+        id: updated.id,
+        locker_number: updated.locker_number,
+        section: updated.section,
+        status: updated.status,
+        member_id: updated.member_id || null,
+        monthly_fee: updated.monthly_fee,
+        assigned_at: updated.assigned_at || null,
+        expires_at: updated.expires_at || null,
+        notes: updated.notes || null,
+      },
+      { onConflict: 'id' }
+    );
+    if (error) {
+      await enqueueSyncAction('locker', uuidv4(), updated as unknown as Record<string, unknown>);
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('locker', uuidv4(), updated as unknown as Record<string, unknown>);
+  }
+  return updated;
+}
+
+// ============================================================================
+// SUPPLEMENTS & POS SALES (Automatic Stock Deduction)
+// ============================================================================
+export async function fetchProducts(section: SectionFilter): Promise<SupplementProduct[]> {
+  if (canUseRemote() && supabase) {
+    let q = supabase.from('supplements_products').select('*').order('name');
+    if (section !== 'all') q = q.eq('section', section);
+    const { data } = await q;
+    if (data) {
+      await db.products.bulkPut(data as SupplementProduct[]).catch(() => {});
+      return data as SupplementProduct[];
+    }
+  }
+  const list =
+    section === 'all'
+      ? await db.products.toArray()
+      : await db.products.where('section').equals(section).toArray();
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function saveProduct(
+  product: Omit<SupplementProduct, 'id'> & { id?: string }
+): Promise<SupplementProduct> {
+  const record: SupplementProduct = {
+    ...product,
+    id: product.id || uuidv4(),
+    updated_at: new Date().toISOString(),
+  };
+  await db.products.put(record);
+  if (canUseRemote() && supabase) {
+    await supabase.from('supplements_products').upsert(record, { onConflict: 'id' });
+  }
+  return record;
+}
+
+export async function recordPosSale(params: {
+  section: Section;
+  memberId?: string | null;
+  customerName: string;
+  customerPhone?: string | null;
+  items: PosSaleItem[];
+  discount: number;
+  paymentMethod: PaymentMethod;
+  soldBy?: string;
+}): Promise<PosSale> {
+  if (params.items.length === 0) {
+    throw new Error('Cart is empty');
+  }
+
+  // Validate stock locally first
+  for (const item of params.items) {
+    const prod = await db.products.get(item.product_id);
+    if (prod && prod.stock_qty < item.qty) {
+      throw new Error(`Insufficient stock for ${prod.name} (only ${prod.stock_qty} left)`);
+    }
+  }
+
+  const subtotal = params.items.reduce((sum, it) => sum + it.line_total, 0);
+  const discount = Math.min(subtotal, Math.max(0, params.discount));
+  const totalAmount = Math.max(0, subtotal - discount);
+  const syncId = uuidv4();
+
+  const sale: PosSale = {
+    id: uuidv4(),
+    receipt_no: generateReceiptNo('POS'),
+    section: params.section,
+    member_id: params.memberId || null,
+    customer_name: params.customerName.trim() || 'Walk-in Customer',
+    customer_phone: params.customerPhone || null,
+    items: params.items,
+    subtotal,
+    discount,
+    total_amount: totalAmount,
+    payment_method: params.paymentMethod,
+    sold_by: params.soldBy || null,
+    sold_at: new Date().toISOString(),
+    client_sync_id: syncId,
+  };
+
+  // Atomically deduct local stock & save sale in Dexie
+  await db.transaction('rw', [db.products, db.posSales], async () => {
+    for (const item of params.items) {
+      const prod = await db.products.get(item.product_id);
+      if (prod) {
+        await db.products.update(prod.id, {
+          stock_qty: Math.max(0, prod.stock_qty - item.qty),
+          updated_at: new Date().toISOString(),
+        });
+      }
+    }
+    await db.posSales.put(sale);
+  });
+
+  if (canUseRemote() && supabase) {
+    const { data, error } = await supabase.rpc('record_pos_sale', {
+      p_receipt_no: sale.receipt_no,
+      p_section: sale.section,
+      p_member_id: sale.member_id,
+      p_customer_name: sale.customer_name,
+      p_items: sale.items,
+      p_subtotal: sale.subtotal,
+      p_discount: sale.discount,
+      p_total_amount: sale.total_amount,
+      p_payment_method: sale.payment_method,
+      p_client_sync_id: syncId,
+    });
+    if (!error && data) {
+      return { ...(data as PosSale), customer_phone: sale.customer_phone };
+    }
+    if (error) {
+      await enqueueSyncAction('pos_sale', syncId, sale as unknown as Record<string, unknown>);
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('pos_sale', syncId, sale as unknown as Record<string, unknown>);
+  }
+
+  return sale;
+}
+
+export async function fetchPosSales(section: SectionFilter, limit = 100): Promise<PosSale[]> {
+  if (canUseRemote() && supabase) {
+    let q = supabase.from('pos_sales').select('*').order('sold_at', { ascending: false }).limit(limit);
+    if (section !== 'all') q = q.eq('section', section);
+    const { data } = await q;
+    if (data) {
+      await db.posSales.bulkPut(data as PosSale[]).catch(() => {});
+      return data as PosSale[];
+    }
+  }
+  const list =
+    section === 'all'
+      ? await db.posSales.toArray()
+      : await db.posSales.where('section').equals(section).toArray();
+  return list.sort((a, b) => b.sold_at.localeCompare(a.sold_at)).slice(0, limit);
+}
+
+// ============================================================================
+// EXPENSES & OWNER PROFIT / LOSS REPORT
+// ============================================================================
+export async function fetchExpenses(monthISO: string, section: SectionFilter): Promise<Expense[]> {
+  const { start, end } = getMonthDateBounds(monthISO);
+
+  if (canUseRemote() && supabase) {
+    let q = supabase
+      .from('expenses')
+      .select('*')
+      .gte('expense_date', start)
+      .lte('expense_date', end)
+      .order('expense_date', { ascending: false });
+    if (section !== 'all') q = q.eq('section', section);
+    const { data } = await q;
+    if (data) {
+      await db.expenses.bulkPut(data as Expense[]).catch(() => {});
+      return data as Expense[];
+    }
+  }
+
+  const all = await db.expenses.toArray();
+  return all
+    .filter((e) => {
+      if (e.expense_date < start || e.expense_date > end) return false;
+      if (section !== 'all' && e.section !== section) return false;
+      return true;
+    })
+    .sort((a, b) => b.expense_date.localeCompare(a.expense_date));
+}
+
+export async function saveExpense(
+  input: Omit<Expense, 'id' | 'client_sync_id'> & { id?: string }
+): Promise<Expense> {
+  const syncId = uuidv4();
+  const expense: Expense = {
+    ...input,
+    id: input.id || uuidv4(),
+    client_sync_id: syncId,
+    created_at: new Date().toISOString(),
+  };
+
+  await db.expenses.put(expense);
+
+  if (canUseRemote() && supabase) {
+    const { error } = await supabase.from('expenses').upsert(expense, {
+      onConflict: 'client_sync_id',
+    });
+    if (error) {
+      await enqueueSyncAction('expense', syncId, expense as unknown as Record<string, unknown>);
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('expense', syncId, expense as unknown as Record<string, unknown>);
+  }
+
+  return expense;
+}
+
+export async function deleteExpense(expenseId: string): Promise<void> {
+  await db.expenses.delete(expenseId);
+  if (canUseRemote() && supabase) {
+    await supabase.from('expenses').delete().eq('id', expenseId);
+  }
+}
+
+export async function fetchProfitLossSummary(
+  monthISO: string,
+  section: SectionFilter
+): Promise<ProfitLossSummary> {
+  const { start, end } = getMonthDateBounds(monthISO);
+
+  let payments: Payment[] = [];
+  let sales: PosSale[] = [];
+  let expenses: Expense[] = [];
+
+  if (canUseRemote() && supabase) {
+    const [pRes, sRes, eRes] = await Promise.all([
+      supabase
+        .from('payments')
+        .select('*')
+        .gte('paid_at', `${start}T00:00:00Z`)
+        .lte('paid_at', `${end}T23:59:59Z`),
+      supabase
+        .from('pos_sales')
+        .select('*')
+        .gte('sold_at', `${start}T00:00:00Z`)
+        .lte('sold_at', `${end}T23:59:59Z`),
+      supabase
+        .from('expenses')
+        .select('*')
+        .gte('expense_date', start)
+        .lte('expense_date', end),
+    ]);
+    payments = (pRes.data as Payment[]) || [];
+    sales = (sRes.data as PosSale[]) || [];
+    expenses = (eRes.data as Expense[]) || [];
+  } else {
+    const [allP, allS, allE] = await Promise.all([
+      db.payments.toArray(),
+      db.posSales.toArray(),
+      db.expenses.toArray(),
+    ]);
+    payments = allP.filter((p) => p.paid_at.slice(0, 10) >= start && p.paid_at.slice(0, 10) <= end);
+    sales = allS.filter((s) => s.sold_at.slice(0, 10) >= start && s.sold_at.slice(0, 10) <= end);
+    expenses = allE.filter((e) => e.expense_date >= start && e.expense_date <= end);
+  }
+
+  const bySection: ProfitLossSummary['by_section'] = {
+    gym: { fee_revenue: 0, pos_revenue: 0, expenses: 0, net: 0 },
+    boxing: { fee_revenue: 0, pos_revenue: 0, expenses: 0, net: 0 },
+    karate: { fee_revenue: 0, pos_revenue: 0, expenses: 0, net: 0 },
+  };
+  let sharedExpenses = 0;
+
+  const byCategory: Record<ExpenseCategory, number> = {
+    rent: 0,
+    electricity: 0,
+    trainer_salary: 0,
+    maintenance: 0,
+    equipment: 0,
+    marketing: 0,
+    other: 0,
+  };
+
+  for (const p of payments) {
+    if (bySection[p.section]) {
+      bySection[p.section].fee_revenue += Number(p.amount_paid || 0);
+    }
+  }
+  for (const s of sales) {
+    if (bySection[s.section]) {
+      bySection[s.section].pos_revenue += Number(s.total_amount || 0);
+    }
+  }
+  for (const e of expenses) {
+    const amt = Number(e.amount || 0);
+    if (e.section === 'shared') {
+      sharedExpenses += amt;
+    } else if (bySection[e.section]) {
+      bySection[e.section].expenses += amt;
+    }
+    if (section === 'all' || e.section === section) {
+      byCategory[e.category] = (byCategory[e.category] || 0) + amt;
+    }
+  }
+
+  (['gym', 'boxing', 'karate'] as Section[]).forEach((sec) => {
+    bySection[sec].net =
+      bySection[sec].fee_revenue + bySection[sec].pos_revenue - bySection[sec].expenses;
+  });
+
+  const feeRevenue =
+    section === 'all'
+      ? bySection.gym.fee_revenue + bySection.boxing.fee_revenue + bySection.karate.fee_revenue
+      : bySection[section].fee_revenue;
+  const posRevenue =
+    section === 'all'
+      ? bySection.gym.pos_revenue + bySection.boxing.pos_revenue + bySection.karate.pos_revenue
+      : bySection[section].pos_revenue;
+  const totalExpenses =
+    section === 'all'
+      ? bySection.gym.expenses + bySection.boxing.expenses + bySection.karate.expenses + sharedExpenses
+      : bySection[section].expenses;
+
+  const totalRevenue = feeRevenue + posRevenue;
+  const netProfit = totalRevenue - totalExpenses;
+  const marginPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+
+  return {
+    month: monthISO,
+    section,
+    fee_revenue: feeRevenue,
+    pos_revenue: posRevenue,
+    total_revenue: totalRevenue,
+    total_expenses: totalExpenses,
+    net_profit: netProfit,
+    margin_percent: marginPercent,
+    by_section: bySection,
+    shared_expenses: sharedExpenses,
+    by_expense_category: byCategory,
+  };
+}
+
+// ============================================================================
+// BRANDING SETTINGS
+// ============================================================================
+export async function fetchBrandingSettings(): Promise<BrandingSettings> {
+  if (canUseRemote() && supabase) {
+    const { data } = await supabase.from('branding_settings').select('*').eq('id', 1).maybeSingle();
+    if (data) {
+      await db.branding.put(data as BrandingSettings);
+      return data as BrandingSettings;
+    }
+  }
+  const local = await db.branding.get(1);
+  return local || DEFAULT_BRANDING;
+}
+
+export async function saveBrandingSettings(settings: BrandingSettings): Promise<BrandingSettings> {
+  const record: BrandingSettings = {
+    ...settings,
+    id: 1,
+    updated_at: new Date().toISOString(),
+  };
+  await db.branding.put(record);
+
+  if (canUseRemote() && supabase) {
+    const { error } = await supabase.from('branding_settings').upsert(record, { onConflict: 'id' });
+    if (error) throw error;
+  }
+  return record;
+}
+
+// ============================================================================
+// DASHBOARD OVERVIEW STATS
+// ============================================================================
+export interface DashboardStats {
+  totalMembers: number;
+  activeMembers: number;
+  dueSoonMembers: number;
+  frozenMembers: number;
+  expiredMembers: number;
+  totalDueAmount: number;
+  todayCheckins: number;
+  monthlyFeeRevenue: number;
+  monthlyPosRevenue: number;
+  lowStockCount: number;
+  assignedLockers: number;
+  totalLockers: number;
+  dueAlertMembers: Member[];
+}
+
+export async function fetchDashboardStats(section: SectionFilter): Promise<DashboardStats> {
+  const today = todayISO();
+  const monthStart = `${today.slice(0, 7)}-01`;
+
+  const [members, todayAtt, payments, posSales, products, lockers] = await Promise.all([
+    section === 'all' ? db.members.toArray() : db.members.where('section').equals(section).toArray(),
+    fetchTodayAttendance(section, today),
+    fetchRecentPayments(section, 500),
+    fetchPosSales(section, 500),
+    fetchProducts(section),
+    fetchLockers(section),
+  ]);
+
+  let activeMembers = 0;
+  let dueSoonMembers = 0;
+  let frozenMembers = 0;
+  let expiredMembers = 0;
+  let totalDueAmount = 0;
+  const dueAlertMembers: Member[] = [];
+
+  for (const m of members) {
+    const eff = getMemberEffectiveStatus(m, today);
+    if (eff === 'active') activeMembers++;
+    else if (eff === 'due_soon') {
+      activeMembers++;
+      dueSoonMembers++;
+    } else if (eff === 'frozen') frozenMembers++;
+    else if (eff === 'expired') expiredMembers++;
+
+    totalDueAmount += Number(m.due_amount || 0);
+    if (m.due_amount > 0 || eff === 'due_soon' || eff === 'expired') {
+      dueAlertMembers.push(m);
+    }
+  }
+
+  dueAlertMembers.sort((a, b) => (b.due_amount || 0) - (a.due_amount || 0));
+
+  const monthlyFeeRevenue = payments
+    .filter((p) => p.paid_at.slice(0, 10) >= monthStart)
+    .reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+
+  const monthlyPosRevenue = posSales
+    .filter((s) => s.sold_at.slice(0, 10) >= monthStart)
+    .reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+
+  return {
+    totalMembers: members.length,
+    activeMembers,
+    dueSoonMembers,
+    frozenMembers,
+    expiredMembers,
+    totalDueAmount,
+    todayCheckins: todayAtt.length,
+    monthlyFeeRevenue,
+    monthlyPosRevenue,
+    lowStockCount: products.filter((p) => p.stock_qty <= p.low_stock_threshold).length,
+    assignedLockers: lockers.filter((l) => l.status === 'assigned').length,
+    totalLockers: lockers.length,
+    dueAlertMembers: dueAlertMembers.slice(0, 12),
+  };
+}

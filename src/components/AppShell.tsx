@@ -1,0 +1,331 @@
+import React, { useState } from 'react';
+import {
+  BarChart3,
+  Cloud,
+  CloudOff,
+  CreditCard,
+  Dumbbell,
+  KeyRound,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Menu,
+  Moon,
+  Palette,
+  RefreshCw,
+  ShoppingBag,
+  Sun,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useBranding } from '@/contexts/BrandingContext';
+import { useSync } from '@/contexts/SyncContext';
+import type { NavTab } from '@/screens/DashboardScreen';
+import { SECTION_META, type SectionFilter } from '@/types/database';
+
+interface AppShellProps {
+  activeTab: NavTab;
+  onSelectTab: (tab: NavTab) => void;
+  children: React.ReactNode;
+}
+
+interface NavItem {
+  id: NavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  ownerOnly?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'attendance', label: 'Check-In Desk', icon: UserCheck },
+  { id: 'members', label: 'Members', icon: Users },
+  { id: 'plans', label: 'Plans & Fees', icon: CreditCard },
+  { id: 'lockers', label: 'Lockers', icon: KeyRound },
+  { id: 'pos', label: 'Supplements POS', icon: ShoppingBag },
+  { id: 'expenses', label: 'Expenses & P&L', icon: BarChart3, ownerOnly: true },
+  { id: 'branding', label: 'Branding Settings', icon: Palette, ownerOnly: true },
+];
+
+export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, children }) => {
+  const { profile, isOwner, activeSection, setActiveSection, signOut, isDemoMode } = useAuth();
+  const { branding, theme, toggleTheme } = useBranding();
+  const { isOnline, isSyncing, pendingCount, failedCount, triggerSyncNow } = useSync();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const visibleNav = NAV_ITEMS.filter((item) => !item.ownerOnly || isOwner);
+  const totalQueued = pendingCount + failedCount;
+
+  const currentTabTitle =
+    visibleNav.find((n) => n.id === activeTab)?.label || 'Dashboard';
+
+  const handleNavClick = (id: NavTab) => {
+    onSelectTab(id);
+    setDrawerOpen(false);
+  };
+
+  return (
+    <div className="flex min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
+        <SidebarContent
+          branding={branding}
+          visibleNav={visibleNav}
+          activeTab={activeTab}
+          onSelect={handleNavClick}
+          profile={profile}
+          isOwner={isOwner}
+          onSignOut={signOut}
+        />
+      </aside>
+
+      {/* Mobile Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="absolute top-3 right-3 rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <SidebarContent
+              branding={branding}
+              visibleNav={visibleNav}
+              activeTab={activeTab}
+              onSelect={handleNavClick}
+              profile={profile}
+              isOwner={isOwner}
+              onSignOut={signOut}
+            />
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 lg:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {currentTabTitle}
+              </h1>
+              {isDemoMode && (
+                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                  Local IndexedDB Preview (Set .env for live Supabase)
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Owner Section Switcher OR Staff Locked Section Badge */}
+            {isOwner ? (
+              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                {(
+                  [
+                    ['all', 'All'],
+                    ['gym', 'Gym'],
+                    ['boxing', 'Boxing'],
+                    ['karate', 'Karate'],
+                  ] as Array<[SectionFilter, string]>
+                ).map(([sec, label]) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setActiveSection(sec)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                      activeSection === sec
+                        ? 'text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    }`}
+                    style={
+                      activeSection === sec ? { backgroundColor: branding.primary_color } : undefined
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-300">
+                <Lock className="h-3.5 w-3.5" />
+                {activeSection !== 'all' ? SECTION_META[activeSection].label : 'Locked'}
+              </span>
+            )}
+
+            {/* Online / Offline Sync Indicator Badge */}
+            <button
+              type="button"
+              onClick={() => void triggerSyncNow()}
+              title={
+                isOnline
+                  ? totalQueued > 0
+                    ? `${totalQueued} actions queued — click to sync now`
+                    : 'Online & synced — click to refresh cache'
+                  : 'Offline — actions safely queued in IndexedDB'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                !isOnline
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                  : totalQueued > 0
+                    ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+                    : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {isSyncing ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : isOnline ? (
+                <Cloud className="h-3.5 w-3.5" />
+              ) : (
+                <CloudOff className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {!isOnline
+                  ? 'Offline'
+                  : isSyncing
+                    ? 'Syncing...'
+                    : 'Online'}
+              </span>
+              {totalQueued > 0 && (
+                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                  {totalQueued} queued
+                </span>
+              )}
+            </button>
+
+            {/* Dark / Light Theme Toggle */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              aria-label="Toggle theme"
+              title="Toggle Dark / Light Theme"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
+        </header>
+
+        {/* Main Scrollable Content */}
+        <main className="flex-1 p-4 pb-20 lg:p-6 lg:pb-8">{children}</main>
+
+        {/* Mobile Bottom Quick Nav (Android APK friendly) */}
+        <nav className="fixed right-0 bottom-0 left-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 py-1.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
+          {visibleNav.slice(0, 5).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectTab(item.id)}
+                className={`flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold ${
+                  active ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.label.split(' ')[0]}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+};
+
+const SidebarContent: React.FC<{
+  branding: ReturnType<typeof useBranding>['branding'];
+  visibleNav: NavItem[];
+  activeTab: NavTab;
+  onSelect: (id: NavTab) => void;
+  profile: ReturnType<typeof useAuth>['profile'];
+  isOwner: boolean;
+  onSignOut: () => Promise<void>;
+}> = ({ branding, visibleNav, activeTab, onSelect, profile, isOwner, onSignOut }) => (
+  <>
+    <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+      <div
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+        style={{ backgroundColor: branding.primary_color }}
+      >
+        {branding.logo_url ? (
+          <img
+            src={branding.logo_url}
+            alt={branding.gym_name}
+            className="h-8 w-8 rounded-lg object-contain"
+          />
+        ) : (
+          <Dumbbell className="h-5 w-5" />
+        )}
+      </div>
+      <div className="min-w-0">
+        <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+          {branding.gym_name}
+        </div>
+        <div className="text-[11px] text-slate-500">Gym • Boxing • Karate</div>
+      </div>
+    </div>
+
+    <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+      {visibleNav.map((item) => {
+        const Icon = item.icon;
+        const active = activeTab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelect(item.id)}
+            className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+              active
+                ? 'text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+            }`}
+            style={active ? { backgroundColor: branding.primary_color } : undefined}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+
+    <div className="border-t border-slate-200 p-4 dark:border-slate-800">
+      <div className="mb-3 rounded-xl bg-slate-100 p-3 dark:bg-slate-800/70">
+        <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+          {profile?.full_name || profile?.email}
+        </div>
+        <div className="mt-0.5 text-[11px] text-slate-500">
+          {isOwner
+            ? 'Owner • All 3 Sections'
+            : `Staff • ${profile?.assigned_section?.toUpperCase() || ''} Only`}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => void onSignOut()}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 transition hover:bg-rose-500/10 hover:text-rose-500 dark:border-slate-700 dark:text-slate-300"
+      >
+        <LogOut className="h-3.5 w-3.5" />
+        Sign Out
+      </button>
+    </div>
+  </>
+);

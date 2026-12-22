@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addDaysISO,
+  computeUnfreezeExtension,
+  diffDaysISO,
+  getMemberEffectiveStatus,
+} from '@/lib/dateUtils';
+import { buildWhatsAppUrl, formatWhatsAppNumber } from '@/lib/whatsapp';
+
+describe('Membership Freeze/Unfreeze & Status Logic', () => {
+  it('computes accurate end_date extension and cumulative frozen_days on unfreeze', () => {
+    const res = computeUnfreezeExtension(
+      {
+        end_date: '2026-12-30',
+        frozen_at: '2026-12-10',
+        frozen_days: 5,
+      },
+      '2026-12-22'
+    );
+
+    expect(res.daysFrozenNow).toBe(12);
+    expect(res.newEndDate).toBe('2027-01-11');
+    expect(res.totalFrozenDays).toBe(17);
+  });
+
+  it('classifies active, due_soon (<=7d), frozen, and expired statuses accurately', () => {
+    const today = '2026-12-22';
+    expect(getMemberEffectiveStatus({ status: 'active', end_date: '2027-01-15' }, today)).toBe(
+      'active'
+    );
+    expect(getMemberEffectiveStatus({ status: 'active', end_date: '2026-12-27' }, today)).toBe(
+      'due_soon'
+    );
+    expect(getMemberEffectiveStatus({ status: 'active', end_date: '2026-12-20' }, today)).toBe(
+      'expired'
+    );
+    expect(getMemberEffectiveStatus({ status: 'frozen', end_date: '2026-12-15' }, today)).toBe(
+      'frozen'
+    );
+  });
+
+  it('handles date arithmetic across year boundaries', () => {
+    expect(addDaysISO('2026-12-25', 10)).toBe('2027-01-04');
+    expect(diffDaysISO('2026-12-25', '2027-01-04')).toBe(10);
+  });
+});
+
+describe('WhatsApp wa.me Zero-Cost Reminder Links', () => {
+  it('formats local phone numbers with configured default country code', () => {
+    expect(formatWhatsAppNumber('0300-1234567', '92')).toBe('923001234567');
+    expect(formatWhatsAppNumber('+92 321 9998877', '92')).toBe('923219998877');
+    expect(formatWhatsAppNumber('00923001112233', '92')).toBe('923001112233');
+  });
+
+  it('builds properly encoded wa.me URL', () => {
+    const url = buildWhatsAppUrl('03001234567', 'Receipt #FEE-01\nPaid: Rs. 4,500', '92');
+    expect(url).toContain('https://wa.me/923001234567?text=');
+    expect(url).toContain(encodeURIComponent('Receipt #FEE-01'));
+  });
+});
