@@ -48,7 +48,7 @@ export const BrandingSettingsScreen: React.FC = () => {
             </h2>
             <p className="text-xs text-slate-500">
               Customizes dashboard identity, accent theme color, 58mm/80mm thermal receipts, and
-              WhatsApp templates
+              WhatsApp country code.
             </p>
           </div>
         </div>

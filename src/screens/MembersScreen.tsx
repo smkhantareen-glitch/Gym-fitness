@@ -151,7 +151,7 @@ export const MembersScreen: React.FC = () => {
 
           <span className="text-[11px] text-slate-500">
             Showing {startIndex}–{endIndex} of <strong>{totalCount.toLocaleString()}</strong> •{' '}
-            {querySource === 'supabase' ? 'Server Paginated (50/pg)' : 'IndexedDB Cache (50/pg)'}
+            {querySource === 'supabase' ? 'Live • 50/page' : 'Offline Cache • 50/page'}
           </span>
         </div>
       </div>

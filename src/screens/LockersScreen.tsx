@@ -13,6 +13,7 @@ export const LockersScreen: React.FC = () => {
   const cur = branding.currency_symbol || 'Rs.';
 
   const [lockers, setLockers] = useState<Locker[]>([]);
+  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | LockerStatus>('all');
   const [selected, setSelected] = useState<Locker | null>(null);
   const [addingLocker, setAddingLocker] = useState(false);
@@ -35,8 +36,13 @@ export const LockersScreen: React.FC = () => {
   const [newSection, setNewSection] = useState<Section>(writableSection);
 
   const loadLockers = async () => {
-    const list = await fetchLockers(activeSection);
-    setLockers(list);
+    setLoading(true);
+    try {
+      const list = await fetchLockers(activeSection);
+      setLockers(list);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -174,57 +180,98 @@ export const LockersScreen: React.FC = () => {
       )}
 
       {/* Visual Locker Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {filtered.map((l) => {
-          const styleMap = {
-            available:
-              'border-emerald-500/35 bg-emerald-500/10 hover:border-emerald-500 text-emerald-700 dark:text-emerald-300',
-            assigned:
-              'border-indigo-500/35 bg-indigo-500/10 hover:border-indigo-500 text-indigo-700 dark:text-indigo-300',
-            maintenance:
-              'border-amber-500/35 bg-amber-500/10 hover:border-amber-500 text-amber-700 dark:text-amber-300',
-          }[l.status];
-
-          return (
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div
+              key={n}
+              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+            />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+          <KeyRound className="mb-3 h-10 w-10 text-slate-400" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            {lockers.length === 0 ? 'No Lockers Found' : `No ${statusFilter} Lockers`}
+          </h3>
+          <p className="mt-1 max-w-sm text-xs text-slate-500">
+            {lockers.length === 0
+              ? 'Add lockers for this section to start assigning them to members and tracking monthly locker fees.'
+              : 'There are currently no lockers matching this status filter.'}
+          </p>
+          <div className="mt-4 flex gap-2">
+            {lockers.length > 0 && statusFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('all')}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Show All Lockers ({lockers.length})
+              </button>
+            )}
             <button
-              key={l.id}
               type="button"
-              onClick={() => openEditor(l)}
-              className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left transition ${styleMap}`}
+              onClick={() => setAddingLocker(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-base font-extrabold">{l.locker_number}</span>
-                {l.status === 'maintenance' ? (
-                  <Wrench className="h-4 w-4" />
-                ) : (
-                  <KeyRound className="h-4 w-4" />
-                )}
-              </div>
-
-              <div className="mt-2">
-                <SectionBadge section={l.section} />
-              </div>
-
-              <div className="mt-2.5 text-[11px]">
-                {l.status === 'assigned' ? (
-                  <>
-                    <div className="truncate font-bold text-slate-900 dark:text-white">
-                      {l.member_name || 'Assigned'}
-                    </div>
-                    <div className="opacity-80">Exp: {formatDateShort(l.expires_at)}</div>
-                  </>
-                ) : l.status === 'maintenance' ? (
-                  <div className="font-semibold">Under Maintenance</div>
-                ) : (
-                  <div className="font-semibold">
-                    Available • {formatCurrency(l.monthly_fee, cur)}/mo
-                  </div>
-                )}
-              </div>
+              <Plus className="h-4 w-4" /> Add Locker
             </button>
-          );
-        })}
-      </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          {filtered.map((l) => {
+            const styleMap = {
+              available:
+                'border-emerald-500/35 bg-emerald-500/10 hover:border-emerald-500 text-emerald-700 dark:text-emerald-300',
+              assigned:
+                'border-indigo-500/35 bg-indigo-500/10 hover:border-indigo-500 text-indigo-700 dark:text-indigo-300',
+              maintenance:
+                'border-amber-500/35 bg-amber-500/10 hover:border-amber-500 text-amber-700 dark:text-amber-300',
+            }[l.status];
+
+            return (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => openEditor(l)}
+                className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left transition ${styleMap}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-base font-extrabold">{l.locker_number}</span>
+                  {l.status === 'maintenance' ? (
+                    <Wrench className="h-4 w-4" />
+                  ) : (
+                    <KeyRound className="h-4 w-4" />
+                  )}
+                </div>
+
+                <div className="mt-2">
+                  <SectionBadge section={l.section} />
+                </div>
+
+                <div className="mt-2.5 text-[11px]">
+                  {l.status === 'assigned' ? (
+                    <>
+                      <div className="truncate font-bold text-slate-900 dark:text-white">
+                        {l.member_name || 'Assigned'}
+                      </div>
+                      <div className="opacity-80">Exp: {formatDateShort(l.expires_at)}</div>
+                    </>
+                  ) : l.status === 'maintenance' ? (
+                    <div className="font-semibold">Under Maintenance</div>
+                  ) : (
+                    <div className="font-semibold">
+                      Available • {formatCurrency(l.monthly_fee, cur)}/mo
+                    </div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Locker Assignment / Edit Modal */}
       {selected && (

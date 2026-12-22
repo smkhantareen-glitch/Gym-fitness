@@ -41,7 +41,7 @@ const AuthenticatedApp: React.FC = () => {
       {activeTab === 'dashboard' && <DashboardScreen onNavigate={setActiveTab} />}
       {activeTab === 'attendance' && <AttendanceScreen />}
       {activeTab === 'members' && <MembersScreen />}
-      {activeTab === 'plans' && <PlansFeesScreen />}
+      {activeTab === 'plans' && <PlansFeesScreen onNavigate={setActiveTab} />}
       {activeTab === 'lockers' && <LockersScreen />}
       {activeTab === 'pos' && <PosSupplementsScreen />}
       {activeTab === 'expenses' && isOwner && <ExpensesProfitLossScreen />}

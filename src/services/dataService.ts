@@ -578,10 +578,15 @@ export async function searchMembersFastLocal(
   limit = 40
 ): Promise<Member[]> {
   const q = query.trim().toLowerCase();
-  const all =
+  let all =
     section === 'all'
       ? await db.members.toArray()
       : await db.members.where('section').equals(section).toArray();
+
+  // If local cache hasn't hydrated yet after a fresh login, fetch live once
+  if (all.length === 0 && canUseRemote()) {
+    all = await fetchLiveMembersForStats(section);
+  }
 
   if (!q) {
     return all.slice(0, limit);
@@ -677,18 +682,42 @@ export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
       .select('*, members(full_name, member_code)')
       .order('locker_number');
     if (section !== 'all') q = q.eq('section', section);
-    const { data } = await q;
-    if (data) {
-      const normalized = data.map((row: Record<string, unknown>) => {
+    const { data, error } = await q;
+
+    if (!error && data) {
+      const normalized: Locker[] = data.map((row: Record<string, unknown>) => {
         const m = row.members as { full_name?: string; member_code?: string } | null;
+        const { members: _ignore, ...rest } = row;
         return {
-          ...(row as unknown as Locker),
+          ...(rest as unknown as Locker),
           member_name: m?.full_name ?? null,
           member_code: m?.member_code ?? null,
         };
       });
       await db.lockers.bulkPut(normalized).catch(() => {});
       return normalized;
+    }
+
+    // Fallback to plain lockers query if relation embed fails
+    if (error) {
+      console.warn('Lockers join query failed, retrying plain select:', error.message);
+      let plainQ = supabase.from('lockers').select('*').order('locker_number');
+      if (section !== 'all') plainQ = plainQ.eq('section', section);
+      const { data: plainData, error: plainErr } = await plainQ;
+      if (!plainErr && plainData) {
+        const localMembers = await db.members.toArray();
+        const byId = new Map(localMembers.map((m) => [m.id, m]));
+        const normalized: Locker[] = (plainData as Locker[]).map((l) => {
+          const m = l.member_id ? byId.get(l.member_id) : undefined;
+          return {
+            ...l,
+            member_name: m?.full_name ?? l.member_name ?? null,
+            member_code: m?.member_code ?? l.member_code ?? null,
+          };
+        });
+        await db.lockers.bulkPut(normalized).catch(() => {});
+        return normalized;
+      }
     }
   }
 
@@ -734,8 +763,10 @@ export async function fetchProducts(section: SectionFilter): Promise<SupplementP
   if (canUseRemote() && supabase) {
     let q = supabase.from('supplements_products').select('*').order('name');
     if (section !== 'all') q = q.eq('section', section);
-    const { data } = await q;
-    if (data) {
+    const { data, error } = await q;
+    if (error) {
+      console.warn('Products query failed, falling back to local cache:', error.message);
+    } else if (data) {
       await db.products.bulkPut(data as SupplementProduct[]).catch(() => {});
       return data as SupplementProduct[];
     }
@@ -1089,10 +1120,51 @@ export interface DashboardStats {
   todayCheckins: number;
   monthlyFeeRevenue: number;
   monthlyPosRevenue: number;
+  totalProducts: number;
   lowStockCount: number;
   assignedLockers: number;
+  availableLockers: number;
+  maintenanceLockers: number;
   totalLockers: number;
   dueAlertMembers: Member[];
+}
+
+async function fetchLiveMembersForStats(section: SectionFilter): Promise<Member[]> {
+  if (canUseRemote() && supabase) {
+    const collected: Member[] = [];
+    const pageSize = 1000;
+    let failed = false;
+
+    for (let offset = 0; offset < 10000; offset += pageSize) {
+      let q = supabase
+        .from('members')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (section !== 'all') q = q.eq('section', section);
+
+      const { data, error } = await q;
+      if (error) {
+        failed = true;
+        console.warn('Live members stats query failed, falling back to Dexie:', error.message);
+        break;
+      }
+      if (!data || data.length === 0) break;
+      collected.push(...(data as Member[]));
+      if (data.length < pageSize) break;
+    }
+
+    if (!failed) {
+      if (collected.length > 0) {
+        await db.members.bulkPut(collected).catch(() => {});
+      }
+      return collected;
+    }
+  }
+
+  return section === 'all'
+    ? db.members.toArray()
+    : db.members.where('section').equals(section).toArray();
 }
 
 export async function fetchDashboardStats(section: SectionFilter): Promise<DashboardStats> {
@@ -1100,7 +1172,7 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
   const monthStart = `${today.slice(0, 7)}-01`;
 
   const [members, todayAtt, payments, posSales, products, lockers] = await Promise.all([
-    section === 'all' ? db.members.toArray() : db.members.where('section').equals(section).toArray(),
+    fetchLiveMembersForStats(section),
     fetchTodayAttendance(section, today),
     fetchRecentPayments(section, 500),
     fetchPosSales(section, 500),
@@ -1150,8 +1222,11 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
     todayCheckins: todayAtt.length,
     monthlyFeeRevenue,
     monthlyPosRevenue,
+    totalProducts: products.length,
     lowStockCount: products.filter((p) => p.stock_qty <= p.low_stock_threshold).length,
     assignedLockers: lockers.filter((l) => l.status === 'assigned').length,
+    availableLockers: lockers.filter((l) => l.status === 'available').length,
+    maintenanceLockers: lockers.filter((l) => l.status === 'maintenance').length,
     totalLockers: lockers.length,
     dueAlertMembers: dueAlertMembers.slice(0, 12),
   };

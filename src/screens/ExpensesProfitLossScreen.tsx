@@ -129,7 +129,7 @@ export const ExpensesProfitLossScreen: React.FC = () => {
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold [color-scheme:light] dark:border-slate-700 dark:bg-slate-800 dark:[color-scheme:dark]"
           />
         </div>
 
@@ -260,7 +260,7 @@ export const ExpensesProfitLossScreen: React.FC = () => {
             type="date"
             value={expenseDate}
             onChange={(e) => setExpenseDate(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs [color-scheme:light] dark:border-slate-700 dark:bg-slate-900 dark:[color-scheme:dark]"
           />
           <div className="flex gap-2">
             <select

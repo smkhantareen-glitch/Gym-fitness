@@ -35,6 +35,7 @@ export const PosSupplementsScreen: React.FC = () => {
 
   const [products, setProducts] = useState<SupplementProduct[]>([]);
   const [sales, setSales] = useState<PosSale[]>([]);
+  const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState<PosSaleItem[]>([]);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -55,12 +56,17 @@ export const PosSupplementsScreen: React.FC = () => {
   const [prodStock, setProdStock] = useState(10);
 
   const loadData = async () => {
-    const [prods, recentSales] = await Promise.all([
-      fetchProducts(activeSection),
-      fetchPosSales(activeSection, 50),
-    ]);
-    setProducts(prods);
-    setSales(recentSales);
+    setLoading(true);
+    try {
+      const [prods, recentSales] = await Promise.all([
+        fetchProducts(activeSection),
+        fetchPosSales(activeSection, 50),
+      ]);
+      setProducts(prods);
+      setSales(recentSales);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -190,7 +196,7 @@ export const PosSupplementsScreen: React.FC = () => {
                   Supplements & Martial Arts Gear POS
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Stock deducts automatically on every sale (atomic Postgres RPC + Dexie)
+                  Track supplement &amp; gear sales with automatic stock updates.
                 </p>
               </div>
             </div>
@@ -274,68 +280,97 @@ export const PosSupplementsScreen: React.FC = () => {
             </form>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {products.map((prod) => {
-              const lowStock = prod.stock_qty <= prod.low_stock_threshold;
-              const out = prod.stock_qty <= 0;
-              return (
+          {loading ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {[1, 2, 3].map((n) => (
                 <div
-                  key={prod.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <SectionBadge section={prod.section} />
-                      <span className="font-mono text-[10px] text-slate-400">{prod.sku}</span>
+                  key={n}
+                  className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                />
+              ))}
+            </div>
+          ) : products.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+              <Package className="mb-3 h-10 w-10 text-slate-400" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                No Supplements or Gear Listed Yet
+              </h3>
+              <p className="mt-1 max-w-sm text-xs text-slate-500">
+                Add protein tubs, boxing gloves, wraps, or karate uniforms to track inventory and
+                process POS sales.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAddProduct(true)}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              >
+                <Plus className="h-4 w-4" /> Add First Product
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {products.map((prod) => {
+                const lowStock = prod.stock_qty <= prod.low_stock_threshold;
+                const out = prod.stock_qty <= 0;
+                return (
+                  <div
+                    key={prod.id}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <SectionBadge section={prod.section} />
+                        <span className="font-mono text-[10px] text-slate-400">{prod.sku}</span>
+                      </div>
+                      <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
+                        {prod.name}
+                      </h3>
+                      <div className="text-[11px] text-slate-500">{prod.category}</div>
                     </div>
-                    <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
-                      {prod.name}
-                    </h3>
-                    <div className="text-[11px] text-slate-500">{prod.category}</div>
-                  </div>
 
-                  <div className="mt-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-base font-extrabold text-indigo-600 dark:text-indigo-400">
-                        {formatCurrency(prod.price, cur)}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                          out
-                            ? 'bg-rose-500/15 text-rose-500'
-                            : lowStock
-                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        }`}
-                      >
-                        {lowStock && <AlertTriangle className="h-3 w-3" />}
-                        Stock: {prod.stock_qty}
-                      </span>
-                    </div>
+                    <div className="mt-4 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-base font-extrabold text-indigo-600 dark:text-indigo-400">
+                          {formatCurrency(prod.price, cur)}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                            out
+                              ? 'bg-rose-500/15 text-rose-500'
+                              : lowStock
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {lowStock && <AlertTriangle className="h-3 w-3" />}
+                          Stock: {prod.stock_qty}
+                        </span>
+                      </div>
 
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        disabled={out}
-                        onClick={() => addToCart(prod)}
-                        className="flex-1 rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40"
-                      >
-                        + Add to Cart
-                      </button>
-                      <button
-                        type="button"
-                        title="Quick Restock +5"
-                        onClick={() => void handleQuickRestock(prod, 5)}
-                        className="rounded-xl border border-slate-300 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        +5
-                      </button>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          disabled={out}
+                          onClick={() => addToCart(prod)}
+                          className="flex-1 rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40"
+                        >
+                          + Add to Cart
+                        </button>
+                        <button
+                          type="button"
+                          title="Quick Restock +5"
+                          onClick={() => void handleQuickRestock(prod, 5)}
+                          className="rounded-xl border border-slate-300 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          +5
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right: POS Cart & Checkout */}
@@ -429,24 +464,35 @@ export const PosSupplementsScreen: React.FC = () => {
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
               />
               <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  value={discount}
-                  onChange={(e) => setDiscount(Number(e.target.value) || 0)}
-                  placeholder="Discount"
-                  className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
-                />
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="card">Card</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="mobile_wallet">Mobile Wallet</option>
-                </select>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    Discount ({cur})
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={discount === 0 ? '' : discount}
+                    onChange={(e) => setDiscount(Number(e.target.value) || 0)}
+                    placeholder={`Discount (${cur})`}
+                    aria-label={`Discount (${cur})`}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    Payment Method
+                  </label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="mobile_wallet">Mobile Wallet</option>
+                  </select>
+                </div>
               </div>
             </div>
           </div>
@@ -498,35 +544,52 @@ export const PosSupplementsScreen: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {sales.map((s) => (
-                <tr key={s.id}>
-                  <td className="px-4 py-3 font-mono font-semibold">
-                    {s.receipt_no}
-                    <div className="font-sans text-[10px] font-normal text-slate-500">
-                      {formatDateShort(s.sold_at)} {formatTimeShort(s.sold_at)}
+              {sales.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center">
+                    <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500">
+                      <ShoppingCart className="h-7 w-7 opacity-50" />
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        No POS Sales Recorded Yet
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Add supplements or gear to the cart above and complete a checkout to see
+                        sales receipts here.
+                      </p>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{s.customer_name}</div>
-                    <SectionBadge section={s.section} />
-                  </td>
-                  <td className="px-4 py-3 text-slate-500">
-                    {s.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}
-                  </td>
-                  <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(s.total_amount, cur)}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setReceipt(buildPosReceipt(s))}
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
-                    >
-                      <Printer className="h-3.5 w-3.5" /> Receipt
-                    </button>
-                  </td>
                 </tr>
-              ))}
+              ) : (
+                sales.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-4 py-3 font-mono font-semibold">
+                      {s.receipt_no}
+                      <div className="font-sans text-[10px] font-normal text-slate-500">
+                        {formatDateShort(s.sold_at)} {formatTimeShort(s.sold_at)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold">{s.customer_name}</div>
+                      <SectionBadge section={s.section} />
+                    </td>
+                    <td className="px-4 py-3 text-slate-500">
+                      {s.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(s.total_amount, cur)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setReceipt(buildPosReceipt(s))}
+                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
+                      >
+                        <Printer className="h-3.5 w-3.5" /> Receipt
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

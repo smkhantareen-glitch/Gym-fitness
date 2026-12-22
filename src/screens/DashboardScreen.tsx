@@ -142,7 +142,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
             <div className="text-xs font-bold text-slate-900 dark:text-white">
               Lockers ({stats.assignedLockers}/{stats.totalLockers})
             </div>
-            <div className="text-[11px] text-slate-500">Assign or maintain</div>
+            <div className="text-[11px] text-slate-500">
+              {stats.totalLockers === 0
+                ? 'No lockers yet — add lockers'
+                : `${stats.availableLockers} available${
+                    stats.maintenanceLockers > 0 ? ` • ${stats.maintenanceLockers} maint.` : ''
+                  }`}
+            </div>
           </div>
         </button>
 
@@ -155,7 +161,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           <div>
             <div className="text-xs font-bold text-slate-900 dark:text-white">Supplements POS</div>
             <div className="text-[11px] text-slate-500">
-              {stats.lowStockCount > 0 ? `${stats.lowStockCount} low stock!` : 'Stock healthy'}
+              {stats.totalProducts === 0
+                ? 'No products yet — add items'
+                : stats.lowStockCount > 0
+                  ? `${stats.lowStockCount} low stock • ${stats.totalProducts} items`
+                  : `${stats.totalProducts} items in stock`}
             </div>
           </div>
         </button>
