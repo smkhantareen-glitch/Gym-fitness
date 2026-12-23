@@ -306,8 +306,8 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl shadow-2xl">
+    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card motion-modal flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl shadow-2xl">
         {/* Header */}
         <div className="hairline-b flex items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">

@@ -194,8 +194,8 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
       />
 
       {webcamOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-          <div className="surface-card w-full max-w-sm rounded-2xl p-4 shadow-2xl">
+        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="surface-card motion-modal w-full max-w-sm rounded-2xl p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h4 className="text-sm font-semibold text-white">Capture Member Photo</h4>
               <button

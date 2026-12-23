@@ -9,6 +9,14 @@
   --surface-card: #ffffff;
   --surface-elevated: #f4f4f5;
   --surface-hairline: rgba(9, 9, 11, 0.08);
+
+  /* GPU Motion Tokens */
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-snappy: 180ms;
+  --dur-spring: 320ms;
+  --dur-smooth: 420ms;
 }
 
 .dark {
@@ -68,6 +76,142 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ============================================================================
+   GPU-ONLY MOTION & MICRO-INTERACTIONS (transform & opacity only)
+   ============================================================================ */
+
+/* Tactile press feedback on all interactive buttons & action links */
+button,
+.btn-tactile {
+  transition-property: transform, opacity;
+  transition-duration: var(--dur-snappy);
+  transition-timing-function: var(--ease-snappy);
+}
+
+button:not(:disabled):active,
+.btn-tactile:active {
+  transform: scale(0.97);
+}
+
+/* Sliding active pill indicator (Sidebar & Section Switcher) */
+.motion-pill {
+  will-change: transform;
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+/* Tab switch & staggered card reveal (translateY 12px -> 0, opacity 0 -> 1) */
+@keyframes motion-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.motion-tab-enter {
+  animation: motion-fade-up 340ms var(--ease-smooth) both;
+}
+
+.motion-stagger {
+  animation: motion-fade-up var(--dur-smooth) var(--ease-smooth) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+/* Modal backdrop fade + panel scale(0.96 -> 1) & translateY(14px -> 0) */
+@keyframes motion-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes motion-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes motion-drawer-in {
+  from {
+    opacity: 0.6;
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.motion-backdrop {
+  animation: motion-backdrop-in 220ms var(--ease-smooth) both;
+}
+
+.motion-modal {
+  will-change: transform, opacity;
+  animation: motion-modal-in var(--dur-smooth) var(--ease-smooth) both;
+}
+
+.motion-drawer {
+  will-change: transform, opacity;
+  animation: motion-drawer-in 320ms var(--ease-smooth) both;
+}
+
+/* Mark Present check-icon spring pop & brief soft emerald highlight */
+@keyframes motion-check-spring {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-14deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes motion-emerald-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.motion-check-spring {
+  animation: motion-check-spring var(--dur-spring) var(--ease-spring) both;
+}
+
+.motion-emerald-flash {
+  animation: motion-emerald-flash 1100ms var(--ease-smooth) forwards;
+}
+
+/* Subtle interactive row & card hover lift (transform only) */
+.motion-card-lift {
+  transition: transform var(--dur-snappy) var(--ease-snappy), opacity var(--dur-snappy) var(--ease-snappy);
+}
+.motion-card-lift:hover {
+  transform: translate3d(0, -2px, 0);
+}
+.motion-card-lift:active {
+  transform: scale(0.985);
+}
+
 /* Refined Shimmer Skeleton */
 @keyframes obsidian-shimmer {
   0% {
@@ -100,21 +244,23 @@
   animation: obsidian-shimmer 1.6s ease-in-out infinite;
 }
 
-/* Subtle Check-In Pop Micro-Interaction */
-@keyframes checkin-pop {
-  0% {
-    transform: scale(0.95);
+/* Respect Reduced Motion Preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  50% {
-    transform: scale(1.03);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
 
-.animate-checkin-pop {
-  animation: checkin-pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  button:not(:disabled):active,
+  .btn-tactile:active,
+  .motion-card-lift:hover,
+  .motion-card-lift:active {
+    transform: none !important;
+  }
 }
 
 /* Custom subtle scrollbars */

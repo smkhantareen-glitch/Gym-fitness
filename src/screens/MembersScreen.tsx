@@ -322,7 +322,7 @@ export const MembersScreen: React.FC = () => {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Send WhatsApp Reminder"
-                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+                            className="btn-tactile rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                           </a>

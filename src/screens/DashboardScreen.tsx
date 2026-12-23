@@ -85,7 +85,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
 
   return (
     <div className="space-y-6">
-      {/* Primary KPI Grid */}
+      {/* Primary KPI Grid (Staggered Reveal: 50ms intervals) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title="Active Members"
@@ -93,6 +93,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           subtitle={`${stats.totalMembers} total • ${stats.dueSoonMembers} expiring in 7d`}
           icon={Users}
           accent="text-amber-500 bg-amber-500/12 border border-amber-500/20"
+          delayMs={0}
           onClick={() => onNavigate('members')}
         />
         <KpiCard
@@ -101,6 +102,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           subtitle="Instant offline-ready front desk"
           icon={UserCheck}
           accent="text-emerald-500 bg-emerald-500/12 border border-emerald-500/20"
+          delayMs={50}
           onClick={() => onNavigate('attendance')}
         />
         <KpiCard
@@ -109,6 +111,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           subtitle={`Fees ${formatCurrency(stats.monthlyFeeRevenue, cur)} + POS ${formatCurrency(stats.monthlyPosRevenue, cur)}`}
           icon={TrendingUp}
           accent="text-sky-400 bg-sky-500/12 border border-sky-500/20"
+          delayMs={100}
           onClick={() => onNavigate(isOwner ? 'expenses' : 'plans')}
         />
         <KpiCard
@@ -117,6 +120,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           subtitle={`${stats.expiredMembers} expired • ${stats.frozenMembers} frozen`}
           icon={AlertTriangle}
           accent="text-red-500 bg-red-500/12 border border-red-500/20"
+          delayMs={150}
           onClick={() => onNavigate('members')}
         />
       </div>
@@ -126,7 +130,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <button
           type="button"
           onClick={() => onNavigate('attendance')}
-          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
+          style={{ '--stagger-delay': '140ms' } as React.CSSProperties}
+          className="surface-card motion-stagger motion-card-lift group flex items-center gap-3 rounded-2xl p-4 text-left hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-500">
             <CheckCircle2 className="h-4 w-4" />
@@ -144,7 +149,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <button
           type="button"
           onClick={() => onNavigate('plans')}
-          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
+          style={{ '--stagger-delay': '190ms' } as React.CSSProperties}
+          className="surface-card motion-stagger motion-card-lift group flex items-center gap-3 rounded-2xl p-4 text-left hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-500">
             <Banknote className="h-4 w-4" />
@@ -162,7 +168,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <button
           type="button"
           onClick={() => onNavigate('lockers')}
-          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
+          style={{ '--stagger-delay': '240ms' } as React.CSSProperties}
+          className="surface-card motion-stagger motion-card-lift group flex items-center gap-3 rounded-2xl p-4 text-left hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-400">
             <KeyRound className="h-4 w-4" />
@@ -184,7 +191,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <button
           type="button"
           onClick={() => onNavigate('pos')}
-          className="surface-card group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
+          style={{ '--stagger-delay': '290ms' } as React.CSSProperties}
+          className="surface-card motion-stagger motion-card-lift group flex items-center gap-3 rounded-2xl p-4 text-left hover:border-amber-500/35 dark:hover:bg-[#18181B]"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/12 text-red-500">
             <Package className="h-4 w-4" />
@@ -206,12 +214,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
 
       {/* Analytics Charts Row (Lazy-loaded Recharts chunk) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div
+          className="motion-stagger lg:col-span-7"
+          style={{ '--stagger-delay': '220ms' } as React.CSSProperties}
+        >
           <Suspense fallback={<div className="surface-card shimmer-card h-72 rounded-2xl" />}>
             <RevenueCheckinTrendChart data={stats.dailyTrend} currency={cur} />
           </Suspense>
         </div>
-        <div className="lg:col-span-5">
+        <div
+          className="motion-stagger lg:col-span-5"
+          style={{ '--stagger-delay': '280ms' } as React.CSSProperties}
+        >
           <Suspense fallback={<div className="surface-card shimmer-card h-72 rounded-2xl" />}>
             <SectionBreakdownChart data={stats.sectionBreakdown} currency={cur} />
           </Suspense>
@@ -281,7 +295,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                      className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       WhatsApp
@@ -303,12 +317,14 @@ const KpiCard: React.FC<{
   subtitle: string;
   icon: React.ComponentType<{ className?: string }>;
   accent: string;
+  delayMs?: number;
   onClick?: () => void;
-}> = ({ title, value, subtitle, icon: Icon, accent, onClick }) => (
+}> = ({ title, value, subtitle, icon: Icon, accent, delayMs = 0, onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="surface-card flex flex-col justify-between rounded-2xl p-5 text-left transition hover:border-amber-500/35 dark:hover:bg-[#18181B]"
+    style={{ '--stagger-delay': `${delayMs}ms` } as React.CSSProperties}
+    className="surface-card motion-stagger motion-card-lift flex flex-col justify-between rounded-2xl p-5 text-left hover:border-amber-500/35 dark:hover:bg-[#18181B]"
   >
     <div className="flex w-full items-start justify-between gap-3">
       <div>

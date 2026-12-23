@@ -276,8 +276,8 @@ export const LockersScreen: React.FC = () => {
 
       {/* Locker Assignment / Edit Modal */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="surface-card w-full max-w-md rounded-2xl shadow-2xl">
+        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="surface-card motion-modal w-full max-w-md rounded-2xl shadow-2xl">
             <div className="hairline-b flex items-center justify-between px-5 py-4">
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">

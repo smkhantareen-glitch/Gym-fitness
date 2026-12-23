@@ -131,14 +131,21 @@ export const AttendanceScreen: React.FC = () => {
               return (
                 <div
                   key={m.id}
-                  className={`flex flex-col justify-between rounded-2xl border bg-white p-4 transition dark:bg-[#111114] ${
+                  className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 dark:bg-[#111114] ${
                     justDone
-                      ? 'animate-checkin-pop border-emerald-500 ring-2 ring-emerald-500/25'
+                      ? 'border-emerald-500/70'
                       : hasDue
                         ? 'border-red-500/35 hover:border-red-500/55'
                         : 'border-zinc-200/80 hover:border-amber-500/35 dark:border-white/[0.07] dark:hover:bg-[#18181B]'
                   }`}
                 >
+                  {/* Brief soft emerald GPU highlight overlay on Mark Present */}
+                  {justDone && (
+                    <div
+                      aria-hidden="true"
+                      className="motion-emerald-flash pointer-events-none absolute inset-0 rounded-2xl bg-emerald-500/12 ring-1 ring-inset ring-emerald-400/50"
+                    />
+                  )}
                   <div className="flex items-start gap-3.5">
                     <div className="hairline-border h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-zinc-100 dark:bg-[#18181B]">
                       {m.photo_url ? (
@@ -195,7 +202,7 @@ export const AttendanceScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleMarkPresent(m)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold tracking-tight transition active:scale-95 ${
+                      className={`relative z-10 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold tracking-tight ${
                         justDone
                           ? 'bg-emerald-500 text-[#09090B] shadow-md shadow-emerald-500/25'
                           : alreadyIn
@@ -205,7 +212,7 @@ export const AttendanceScreen: React.FC = () => {
                     >
                       {justDone ? (
                         <>
-                          <Check className="h-4 w-4 stroke-[3]" />
+                          <Check className="motion-check-spring h-4 w-4 stroke-[3]" />
                           Marked Present!
                         </>
                       ) : (
@@ -249,10 +256,12 @@ export const AttendanceScreen: React.FC = () => {
               </p>
             </div>
           ) : (
-            todayLogs.map((log) => (
+            todayLogs.map((log, idx) => (
               <div
                 key={log.id}
-                className="flex items-center justify-between gap-2 px-4 py-3 transition hover:bg-zinc-50 dark:hover:bg-[#18181B]"
+                className={`flex items-center justify-between gap-2 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-[#18181B] ${
+                  idx === 0 && justMarkedId === log.member_id ? 'motion-tab-enter' : ''
+                }`}
               >
                 <div className="min-w-0">
                   <div className="truncate text-xs font-semibold text-zinc-900 dark:text-[#F4F4F5]">

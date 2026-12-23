@@ -50,7 +50,7 @@ export const PwaUpdateToast: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="surface-card fixed right-4 bottom-20 z-50 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 shadow-2xl lg:bottom-5"
+      className="surface-card motion-modal fixed right-4 bottom-20 z-50 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 shadow-2xl lg:bottom-5"
     >
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
         <Sparkles className="h-4 w-4" />

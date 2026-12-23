@@ -138,8 +138,8 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card w-full max-w-lg rounded-2xl shadow-2xl">
+    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card motion-modal w-full max-w-lg rounded-2xl shadow-2xl">
         <div className="hairline-b flex items-center justify-between px-5 py-4">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -381,8 +381,8 @@ export const FreezeMemberModal: React.FC<FreezeModalProps> = ({ member, onClose,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card w-full max-w-md rounded-2xl shadow-2xl">
+    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card motion-modal w-full max-w-md rounded-2xl shadow-2xl">
         <div className="hairline-b flex items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2">
             <Snowflake className="h-5 w-5 text-sky-500" />

@@ -143,8 +143,8 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl shadow-2xl">
+    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card motion-modal flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl shadow-2xl">
         <div className="hairline-b flex items-center justify-between px-6 py-4">
           <div>
             <h3 className="text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">

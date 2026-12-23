@@ -49,6 +49,13 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'branding', label: 'Branding Settings', icon: Palette, ownerOnly: true },
 ];
 
+const SECTION_OPTIONS: Array<[SectionFilter, string]> = [
+  ['all', 'All'],
+  ['gym', 'Gym'],
+  ['boxing', 'Boxing'],
+  ['karate', 'Karate'],
+];
+
 export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, children }) => {
   const { profile, isOwner, activeSection, setActiveSection, signOut, isDemoMode } = useAuth();
   const { branding, accentColor, accentFg, theme, toggleTheme } = useBranding();
@@ -58,6 +65,10 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
   const visibleNav = NAV_ITEMS.filter((item) => !item.ownerOnly || isOwner);
   const totalQueued = pendingCount + failedCount;
   const currentTabTitle = visibleNav.find((n) => n.id === activeTab)?.label || 'Dashboard';
+  const activeSectionIdx = Math.max(
+    0,
+    SECTION_OPTIONS.findIndex(([sec]) => sec === activeSection)
+  );
 
   const handleNavClick = (id: NavTab) => {
     onSelectTab(id);
@@ -85,14 +96,14 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+            className="motion-backdrop fixed inset-0 bg-black/75 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="hairline-r relative z-10 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl dark:bg-[#111114]">
+          <aside className="motion-drawer hairline-r relative z-10 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl dark:bg-[#111114]">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="absolute top-3.5 right-3.5 rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 dark:hover:bg-[#18181B] dark:hover:text-zinc-100"
+              className="absolute top-3.5 right-3.5 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#18181B] dark:hover:text-zinc-100"
               aria-label="Close menu"
             >
               <X className="h-4 w-4" />
@@ -120,7 +131,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="hairline-border rounded-xl p-2 text-zinc-600 transition hover:bg-zinc-100 dark:bg-[#111114] dark:text-zinc-300 dark:hover:bg-[#18181B] lg:hidden"
+              className="hairline-border rounded-xl p-2 text-zinc-600 hover:bg-zinc-100 dark:bg-[#111114] dark:text-zinc-300 dark:hover:bg-[#18181B] lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -138,32 +149,38 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Owner Section Switcher OR Staff Locked Section Badge */}
+            {/* Owner Section Switcher with GPU Sliding Spring Pill OR Staff Locked Badge */}
             {isOwner ? (
-              <div className="hairline-border flex items-center rounded-xl bg-zinc-100 p-0.5 dark:bg-[#111114]">
-                {(
-                  [
-                    ['all', 'All'],
-                    ['gym', 'Gym'],
-                    ['boxing', 'Boxing'],
-                    ['karate', 'Karate'],
-                  ] as Array<[SectionFilter, string]>
-                ).map(([sec, label]) => {
+              <div
+                role="tablist"
+                aria-label="Section switcher"
+                className="hairline-border relative grid grid-cols-4 rounded-xl bg-zinc-100 p-0.5 dark:bg-[#111114]"
+              >
+                {/* Sliding active pill (transform-only GPU spring) */}
+                <span
+                  aria-hidden="true"
+                  className="motion-pill pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(25%-1px)] rounded-lg shadow-xs"
+                  style={{
+                    backgroundColor: accentColor,
+                    transform: `translate3d(${activeSectionIdx * 100}%, 0, 0)`,
+                  }}
+                />
+                {SECTION_OPTIONS.map(([sec, label]) => {
                   const active = activeSection === sec;
                   const dotColor = sec === 'all' ? undefined : SECTION_META[sec].colorHex;
                   return (
                     <button
                       key={sec}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
                       onClick={() => setActiveSection(sec)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-tight transition ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-tight ${
                         active
-                          ? 'shadow-xs'
+                          ? ''
                           : 'text-zinc-600 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
                       }`}
-                      style={
-                        active ? { backgroundColor: accentColor, color: accentFg } : undefined
-                      }
+                      style={active ? { color: accentFg } : undefined}
                     >
                       {dotColor && !active && (
                         <span
@@ -194,7 +211,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
                     : 'Online & synced — click to refresh cache'
                   : 'Offline — actions safely queued locally'
               }
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
                 !isOnline
                   ? 'border-amber-500/30 bg-amber-500/12 text-amber-600 dark:text-amber-400'
                   : totalQueued > 0
@@ -221,7 +238,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
             <button
               type="button"
               onClick={toggleTheme}
-              className="hairline-border rounded-xl bg-white p-2 text-zinc-600 transition hover:bg-zinc-100 dark:bg-[#111114] dark:text-[#A1A1AA] dark:hover:bg-[#18181B] dark:hover:text-[#F4F4F5]"
+              className="hairline-border rounded-xl bg-white p-2 text-zinc-600 hover:bg-zinc-100 dark:bg-[#111114] dark:text-[#A1A1AA] dark:hover:bg-[#18181B] dark:hover:text-[#F4F4F5]"
               aria-label="Toggle theme"
               title="Toggle Dark / Light Theme"
             >
@@ -230,9 +247,11 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
           </div>
         </header>
 
-        {/* Main Scrollable Content */}
+        {/* Main Scrollable Content with Subtle Fade+Slide-Up on Tab Switch */}
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-20 lg:p-6 lg:pb-8">
-          {children}
+          <div key={activeTab} className="motion-tab-enter">
+            {children}
+          </div>
         </main>
 
         {/* Mobile Bottom Quick Nav */}
@@ -245,7 +264,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                className={`flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold ${
                   active ? '' : 'text-zinc-500 dark:text-[#A1A1AA]'
                 }`}
                 style={active ? { color: accentColor } : undefined}
@@ -271,80 +290,108 @@ const SidebarContent: React.FC<{
   profile: ReturnType<typeof useAuth>['profile'];
   isOwner: boolean;
   onSignOut: () => Promise<void>;
-}> = ({ branding, accentColor, accentFg, visibleNav, activeTab, onSelect, profile, isOwner, onSignOut }) => (
-  <>
-    <div className="hairline-b flex items-center gap-3 px-5 py-4">
-      <div
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs"
-        style={{ backgroundColor: accentColor, color: accentFg }}
-      >
-        {branding.logo_url ? (
-          <img
-            src={branding.logo_url}
-            alt={branding.gym_name}
-            className="h-7 w-7 rounded-lg object-contain"
+}> = ({
+  branding,
+  accentColor,
+  accentFg,
+  visibleNav,
+  activeTab,
+  onSelect,
+  profile,
+  isOwner,
+  onSignOut,
+}) => {
+  const activeIdx = Math.max(
+    0,
+    visibleNav.findIndex((n) => n.id === activeTab)
+  );
+
+  return (
+    <>
+      <div className="hairline-b flex items-center gap-3 px-5 py-4">
+        <div
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs"
+          style={{ backgroundColor: accentColor, color: accentFg }}
+        >
+          {branding.logo_url ? (
+            <img
+              src={branding.logo_url}
+              alt={branding.gym_name}
+              className="h-7 w-7 rounded-lg object-contain"
+            />
+          ) : (
+            <Dumbbell className="h-5 w-5" />
+          )}
+        </div>
+        <div className="min-w-0">
+          <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+            {branding.gym_name}
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            Gym
+            <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+            Boxing
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Karate
+          </div>
+        </div>
+      </div>
+
+      {/* Sidebar Nav with Smooth GPU Sliding Spring Pill (fixed 40px rows + 4px gap = 44px stride) */}
+      <nav className="flex-1 overflow-y-auto p-3">
+        <div className="relative flex flex-col gap-1">
+          <span
+            aria-hidden="true"
+            className="motion-pill pointer-events-none absolute top-0 right-0 left-0 h-10 rounded-xl shadow-xs"
+            style={{
+              backgroundColor: accentColor,
+              transform: `translate3d(0, ${activeIdx * 44}px, 0)`,
+            }}
           />
-        ) : (
-          <Dumbbell className="h-5 w-5" />
-        )}
-      </div>
-      <div className="min-w-0">
-        <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
-          {branding.gym_name}
+          {visibleNav.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelect(item.id)}
+                className={`relative z-10 flex h-10 w-full items-center gap-3 rounded-xl px-3.5 text-left text-xs font-semibold tracking-tight ${
+                  active
+                    ? ''
+                    : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:bg-[#18181B]/70 dark:hover:text-[#F4F4F5]'
+                }`}
+                style={active ? { color: accentFg } : undefined}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-          Gym
-          <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-          Boxing
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Karate
-        </div>
-      </div>
-    </div>
+      </nav>
 
-    <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-      {visibleNav.map((item) => {
-        const Icon = item.icon;
-        const active = activeTab === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelect(item.id)}
-            className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold tracking-tight transition ${
-              active
-                ? 'shadow-xs'
-                : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:bg-[#18181B] dark:hover:text-[#F4F4F5]'
-            }`}
-            style={active ? { backgroundColor: accentColor, color: accentFg } : undefined}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span>{item.label}</span>
-          </button>
-        );
-      })}
-    </nav>
-
-    <div className="hairline-t p-4">
-      <div className="surface-elevated mb-3 rounded-xl p-3">
-        <div className="truncate text-xs font-semibold text-zinc-900 dark:text-[#F4F4F5]">
-          {profile?.full_name || profile?.email}
+      <div className="hairline-t p-4">
+        <div className="surface-elevated mb-3 rounded-xl p-3">
+          <div className="truncate text-xs font-semibold text-zinc-900 dark:text-[#F4F4F5]">
+            {profile?.full_name || profile?.email}
+          </div>
+          <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+            {isOwner
+              ? 'Owner • All 3 Sections'
+              : `Staff • ${profile?.assigned_section?.toUpperCase() || ''} Only`}
+          </div>
         </div>
-        <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-          {isOwner
-            ? 'Owner • All 3 Sections'
-            : `Staff • ${profile?.assigned_section?.toUpperCase() || ''} Only`}
-        </div>
+        <button
+          type="button"
+          onClick={() => void onSignOut()}
+          className="hairline-border flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold text-zinc-600 hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-500 dark:text-[#A1A1AA]"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Sign Out
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={() => void onSignOut()}
-        className="hairline-border flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold text-zinc-600 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-500 dark:text-[#A1A1AA]"
-      >
-        <LogOut className="h-3.5 w-3.5" />
-        Sign Out
-      </button>
-    </div>
-  </>
-);
+    </>
+  );
+};

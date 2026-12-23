@@ -38,8 +38,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card flex max-h-[92vh] w-full max-w-lg flex-col rounded-2xl shadow-2xl">
+    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="surface-card motion-modal flex max-h-[92vh] w-full max-w-lg flex-col rounded-2xl shadow-2xl">
         {/* Header (hidden on print) */}
         <div className="no-print hairline-b flex items-center justify-between px-5 py-3.5">
           <div>
@@ -204,7 +204,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+            className="btn-tactile inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500"
           >
             <MessageCircle className="h-4 w-4" />
             Send on WhatsApp
