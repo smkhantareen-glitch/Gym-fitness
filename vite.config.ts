@@ -19,8 +19,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icon-192.svg', 'icon-512.svg'],
       manifest: {
         id: '/Gym-fitness/',
-        name: 'IronDojo Pro — Gym, Boxing & Karate Management',
-        short_name: 'IronDojo Pro',
+        name: 'Yahya Fitness',
+        short_name: 'Yahya Fitness',
         description: 'Offline-first Gym, Boxing & Karate management PWA for Staff & Owners',
         theme_color: '#09090B',
         background_color: '#09090B',

@@ -1,4 +1,4 @@
-# IronDojo Pro — Gym, Boxing & Karate Management App
+# Yahya Fitness — Gym, Boxing & Karate Management App
 
 Production-ready **PC Web / PWA + Android APK (Capacitor)** management console for **Staff & Owners**, backed by **Supabase** (Auth, PostgreSQL with strict Row-Level Security, Storage bucket `member-photos`) and **Dexie.js** (IndexedDB offline cache + duplicate-safe UUID `client_sync_id` sync queue).
 

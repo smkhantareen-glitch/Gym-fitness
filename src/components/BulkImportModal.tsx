@@ -119,7 +119,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Members');
-    XLSX.writeFile(wb, 'IronDojo_Members_Import_Template.xlsx');
+    XLSX.writeFile(wb, 'Yahya_Fitness_Members_Import_Template.xlsx');
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

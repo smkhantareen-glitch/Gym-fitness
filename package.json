@@ -2,8 +2,8 @@
   "name": "gym-boxing-karate-app",
   "private": true,
   "version": "1.0.0",
-  "description": "Production Gym, Boxing & Karate Management App for Staff & Owners",
-  "author": "IronDojo Athletic Club",
+  "description": "Yahya Fitness — Gym, Boxing & Karate Management App for Staff & Owners",
+  "author": "Yahya Fitness",
   "main": "dist-electron/main.cjs",
   "type": "module",
   "scripts": {

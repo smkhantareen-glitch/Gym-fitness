@@ -74,7 +74,7 @@ export const LoginScreen: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@irondojo.com"
+                placeholder="owner@yahyafitness.com"
                 className="hairline-border w-full rounded-xl bg-zinc-50 py-2.5 pr-3.5 pl-10 text-sm text-zinc-900 transition focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5]"
               />
             </div>

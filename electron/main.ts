@@ -36,7 +36,7 @@ function createMainWindow(): void {
     height: 860,
     minWidth: 1024,
     minHeight: 680,
-    title: 'IronDojo Pro — Gym, Boxing & Karate Management',
+    title: 'Yahya Fitness',
     backgroundColor: '#09090B',
     autoHideMenuBar: true,
     icon: iconPath,

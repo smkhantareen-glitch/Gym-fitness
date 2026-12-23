@@ -120,7 +120,7 @@ export const ExpensesProfitLossScreen: React.FC = () => {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(plRows), 'Profit_Loss_Summary');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expRows), 'Expenses_Detail');
-    XLSX.writeFile(wb, `IronDojo_PL_${month}_${activeSection}.xlsx`);
+    XLSX.writeFile(wb, `Yahya_Fitness_PL_${month}_${activeSection}.xlsx`);
   };
 
   const maxCategoryAmt = summary

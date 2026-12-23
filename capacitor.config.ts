@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.irondojopro.staff',
-  appName: 'IronDojo Staff',
+  appId: 'com.yahyafitness.app',
+  appName: 'Yahya Fitness',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

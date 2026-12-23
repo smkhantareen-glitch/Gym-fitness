@@ -1,6 +1,6 @@
-appId: com.irondojopro.desktop
-productName: IronDojo Pro
-copyright: Copyright © 2026 IronDojo Athletic Club
+appId: com.yahyafitness.app
+productName: Yahya Fitness
+copyright: Copyright © 2026 Yahya Fitness
 
 npmRebuild: false
 nodeGypRebuild: false
@@ -25,7 +25,7 @@ win:
       arch:
         - x64
   icon: build/icon.ico
-  artifactName: "${productName}-Setup-${version}.${ext}"
+  artifactName: "Yahya Fitness-Setup-${version}.${ext}"
 
 nsis:
   oneClick: true
@@ -33,6 +33,6 @@ nsis:
   allowToChangeInstallationDirectory: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: IronDojo Pro
-  uninstallDisplayName: IronDojo Pro
+  shortcutName: Yahya Fitness
+  uninstallDisplayName: Yahya Fitness
   deleteAppDataOnUninstall: false
