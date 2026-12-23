@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
+import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { formatCurrency, formatDateShort } from '@/lib/dateUtils';
@@ -233,19 +234,16 @@ export const MembersScreen: React.FC = () => {
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="hairline-border h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-[#18181B]">
-                            {m.photo_url ? (
-                              <img
-                                src={m.photo_url}
-                                alt={m.full_name}
-                                loading="lazy"
-                                decoding="async"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                                <User className="h-5 w-5" />
-                              </div>
-                            )}
+                            <SecureImage
+                              src={m.photo_url}
+                              alt={m.full_name}
+                              className="h-full w-full object-cover"
+                              fallback={
+                                <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                                  <User className="h-5 w-5" />
+                                </div>
+                              }
+                            />
                           </div>
                           <div>
                             <div className="font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">

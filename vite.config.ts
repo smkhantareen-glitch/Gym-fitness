@@ -46,19 +46,6 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/Gym-fitness/index.html',
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/member-photos\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'member-photos-cache',
-              expiration: {
-                maxEntries: 1500,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-            },
-          },
-        ],
       },
     }),
   ],

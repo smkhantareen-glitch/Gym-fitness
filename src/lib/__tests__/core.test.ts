@@ -6,7 +6,8 @@ import {
   getMemberEffectiveStatus,
 } from '@/lib/dateUtils';
 import { buildWhatsAppUrl, formatWhatsAppNumber } from '@/lib/whatsapp';
-import { sanitizeSupabaseUrl } from '@/lib/supabase';
+import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
+import { sanitizeSpreadsheetCell, sanitizeSpreadsheetRow } from '@/lib/spreadsheet';
 
 describe('Membership Freeze/Unfreeze & Status Logic', () => {
   it('computes accurate end_date extension and cumulative frozen_days on unfreeze', () => {
@@ -70,5 +71,31 @@ describe('Supabase URL Sanitization', () => {
     expect(sanitizeSupabaseUrl(`${base}///`)).toBe(base);
     expect(sanitizeSupabaseUrl(base)).toBe(base);
     expect(sanitizeSupabaseUrl('')).toBe('');
+  });
+
+  it('extracts bucket-relative paths from stored paths and legacy storage URLs', () => {
+    expect(extractMemberPhotoPath('gym/GYM-1001-123.webp')).toBe('gym/GYM-1001-123.webp');
+    expect(
+      extractMemberPhotoPath(
+        'https://mzzbbrvodvwiqpbduxbx.supabase.co/storage/v1/object/public/member-photos/gym/GYM-1001-123.webp'
+      )
+    ).toBe('gym/GYM-1001-123.webp');
+    expect(extractMemberPhotoPath('data:image/webp;base64,AAA')).toBeNull();
+  });
+});
+
+describe('Spreadsheet Formula Injection Sanitization', () => {
+  it('prefixes strings starting with formula triggers (=, +, -, @, tab, cr)', () => {
+    expect(sanitizeSpreadsheetCell('=SUM(A1:A10)')).toBe("'=SUM(A1:A10)");
+    expect(sanitizeSpreadsheetCell('+cmd|calc')).toBe("'+cmd|calc");
+    expect(sanitizeSpreadsheetCell('-2+3')).toBe("'-2+3");
+    expect(sanitizeSpreadsheetCell('@HYPERLINK("http://evil")')).toBe('\'@HYPERLINK("http://evil")');
+    expect(sanitizeSpreadsheetCell('\t=1+1')).toBe("'\t=1+1");
+    expect(sanitizeSpreadsheetCell('Monthly Rent')).toBe('Monthly Rent');
+    expect(sanitizeSpreadsheetCell(4500)).toBe(4500);
+    expect(sanitizeSpreadsheetRow({ Title: '=1+1', Amount: 500 })).toEqual({
+      Title: "'=1+1",
+      Amount: 500,
+    });
   });
 });

@@ -16,6 +16,7 @@ const ProfitLossSectionChart = lazy(() =>
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { currentMonthISO, formatCurrency, formatDateShort, todayISO } from '@/lib/dateUtils';
+import { sanitizeSpreadsheetRow } from '@/lib/spreadsheet';
 import {
   deleteExpense,
   fetchExpenses,
@@ -103,16 +104,18 @@ export const ExpensesProfitLossScreen: React.FC = () => {
       { Metric: 'Total Expenses', Value: summary.total_expenses },
       { Metric: 'Net Profit / Loss', Value: summary.net_profit },
       { Metric: 'Profit Margin (%)', Value: Number(summary.margin_percent.toFixed(1)) },
-    ];
-    const expRows = expenses.map((e) => ({
-      Date: e.expense_date,
-      Section: e.section.toUpperCase(),
-      Category: EXPENSE_CATEGORY_LABELS[e.category],
-      Title: e.title,
-      Amount: e.amount,
-      Method: e.payment_method,
-      Notes: e.notes || '',
-    }));
+    ].map(sanitizeSpreadsheetRow);
+    const expRows = expenses.map((e) =>
+      sanitizeSpreadsheetRow({
+        Date: e.expense_date,
+        Section: e.section.toUpperCase(),
+        Category: EXPENSE_CATEGORY_LABELS[e.category],
+        Title: e.title,
+        Amount: e.amount,
+        Method: e.payment_method,
+        Notes: e.notes || '',
+      })
+    );
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(plRows), 'Profit_Loss_Summary');

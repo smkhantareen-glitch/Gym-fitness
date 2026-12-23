@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
+import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { formatCurrency, formatDateShort, formatTimeShort, todayISO } from '@/lib/dateUtils';
@@ -148,19 +149,16 @@ export const AttendanceScreen: React.FC = () => {
                   )}
                   <div className="flex items-start gap-3.5">
                     <div className="hairline-border h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-zinc-100 dark:bg-[#18181B]">
-                      {m.photo_url ? (
-                        <img
-                          src={m.photo_url}
-                          alt={m.full_name}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                          <User className="h-8 w-8" />
-                        </div>
-                      )}
+                      <SecureImage
+                        src={m.photo_url}
+                        alt={m.full_name}
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                            <User className="h-8 w-8" />
+                          </div>
+                        }
+                      />
                     </div>
 
                     <div className="min-w-0 flex-1">

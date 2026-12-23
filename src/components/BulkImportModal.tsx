@@ -127,6 +127,13 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
     if (!file) return;
     setError(null);
 
+    const MAX_SPREADSHEET_BYTES = 15 * 1024 * 1024; // 15 MB upload cap
+    if (file.size > MAX_SPREADSHEET_BYTES) {
+      setError('Spreadsheet file exceeds the 15 MB limit. Split the file into smaller batches.');
+      e.target.value = '';
+      return;
+    }
+
     try {
       const buf = await file.arrayBuffer();
       const workbook = XLSX.read(buf, { type: 'array' });

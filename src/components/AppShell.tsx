@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
   Cloud,
   CloudOff,
@@ -19,6 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { useSync } from '@/contexts/SyncContext';
@@ -61,9 +63,18 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
   const { branding, accentColor, accentFg, theme, toggleTheme } = useBranding();
   const { isOnline, isSyncing, pendingCount, failedCount, triggerSyncNow } = useSync();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [signOutWarnOpen, setSignOutWarnOpen] = useState(false);
 
   const visibleNav = NAV_ITEMS.filter((item) => !item.ownerOnly || isOwner);
   const totalQueued = pendingCount + failedCount;
+
+  const requestSignOut = async () => {
+    if (totalQueued > 0) {
+      setSignOutWarnOpen(true);
+      return;
+    }
+    await signOut({ force: true });
+  };
   const currentTabTitle = visibleNav.find((n) => n.id === activeTab)?.label || 'Dashboard';
   const activeSectionIdx = Math.max(
     0,
@@ -88,7 +99,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
           onSelect={handleNavClick}
           profile={profile}
           isOwner={isOwner}
-          onSignOut={signOut}
+          onSignOut={requestSignOut}
         />
       </aside>
 
@@ -117,7 +128,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
               onSelect={handleNavClick}
               profile={profile}
               isOwner={isOwner}
-              onSignOut={signOut}
+              onSignOut={requestSignOut}
             />
           </aside>
         </div>
@@ -276,6 +287,59 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
           })}
         </nav>
       </div>
+
+      {/* Unsynced Offline Actions Warning Modal before Sign Out */}
+      {signOutWarnOpen && (
+        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="surface-card motion-modal w-full max-w-md rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+                  Unsynced Offline Actions ({totalQueued})
+                </h3>
+                <p className="mt-1 text-xs text-zinc-500 dark:text-[#A1A1AA]">
+                  Signing out wipes cached offline data on this device so the next staff member
+                  cannot see previous records. Any {totalQueued} unsynced item
+                  {totalQueued === 1 ? '' : 's'} will be discarded unless synced first.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSignOutWarnOpen(false)}
+                className="surface-elevated rounded-xl px-4 py-2 text-xs font-semibold text-zinc-700 dark:text-[#F4F4F5]"
+              >
+                Cancel
+              </button>
+              {isOnline && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void triggerSyncNow().then(() => setSignOutWarnOpen(false));
+                  }}
+                  className="btn-brand rounded-xl px-4 py-2 text-xs font-bold"
+                >
+                  Sync First
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSignOutWarnOpen(false);
+                  void signOut({ force: true });
+                }}
+                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500"
+              >
+                Discard &amp; Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -313,15 +377,13 @@ const SidebarContent: React.FC<{
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs"
           style={{ backgroundColor: accentColor, color: accentFg }}
         >
-          {branding.logo_url ? (
-            <img
-              src={branding.logo_url}
-              alt={branding.gym_name}
-              className="h-7 w-7 rounded-lg object-contain"
-            />
-          ) : (
-            <Dumbbell className="h-5 w-5" />
-          )}
+          <SecureImage
+            src={branding.logo_url}
+            alt={branding.gym_name}
+            className="h-7 w-7 rounded-lg object-contain"
+            eager
+            fallback={<Dumbbell className="h-5 w-5" />}
+          />
         </div>
         <div className="min-w-0">
           <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">

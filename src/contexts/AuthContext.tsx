@@ -1,10 +1,19 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { seedDemoDatabaseIfEmpty } from '@/db/dexie';
+import {
+  clearSignedPhotoCache,
+  isSupabaseConfigured,
+  supabase,
+} from '@/lib/supabase';
+import {
+  clearAllOfflineData,
+  countUnsyncedActions,
+  seedDemoDatabaseIfEmpty,
+} from '@/db/dexie';
 import { flushSyncQueue, syncRemoteCacheToDexie } from '@/services/syncEngine';
 import type { Section, SectionFilter, UserProfile } from '@/types/database';
 
 const LOCAL_SESSION_KEY = 'irondojo_local_demo_profile';
+const LAST_AUTH_UID_KEY = 'irondojo_last_auth_uid';
 
 export const DEMO_PROFILES: Record<string, UserProfile> = {
   owner: {
@@ -41,6 +50,19 @@ export const DEMO_PROFILES: Record<string, UserProfile> = {
   },
 };
 
+/**
+ * Ensures cached offline IndexedDB tables never leak across different authenticated users
+ * on a shared reception computer/tablet.
+ */
+async function ensureIsolatedUserCache(nextUserId: string): Promise<void> {
+  const prevUserId = localStorage.getItem(LAST_AUTH_UID_KEY);
+  if (prevUserId && prevUserId !== nextUserId) {
+    await clearAllOfflineData();
+    clearSignedPhotoCache();
+  }
+  localStorage.setItem(LAST_AUTH_UID_KEY, nextUserId);
+}
+
 interface AuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
@@ -51,7 +73,7 @@ interface AuthContextValue {
   writableSection: Section;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   signInDemo: (preset: keyof typeof DEMO_PROFILES) => Promise<void>;
-  signOut: () => Promise<void>;
+  signOut: (options?: { force?: boolean }) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -91,14 +113,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     async function loadRemoteProfile(userId: string, email: string) {
       if (!supabase) return;
+      await ensureIsolatedUserCache(userId);
+
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id, email, full_name, role, assigned_section, is_active')
         .eq('id', userId)
         .maybeSingle();
 
-      if (error || !data) {
-        console.error('Failed to load profile from Supabase:', error?.message);
+      if (error || !data || !data.is_active) {
+        console.error('Failed to load active profile from Supabase:', error?.message);
         setProfile(null);
         return;
       }
@@ -152,8 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setOwnerSection(sec);
   };
 
-  const writableSection: Section =
-    activeSection === 'all' ? 'gym' : activeSection;
+  const writableSection: Section = activeSection === 'all' ? 'gym' : activeSection;
 
   const signInWithPassword = async (email: string, password: string) => {
     if (!isSupabaseConfigured || !supabase) {
@@ -165,42 +188,65 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
     if (!data.user) throw new Error('Authentication succeeded without a user record');
 
+    // Wipe previous user's IndexedDB cache immediately if switching accounts
+    await ensureIsolatedUserCache(data.user.id);
+
     const { data: prof, error: profErr } = await supabase
       .from('profiles')
-      .select('*')
+      .select('id, email, full_name, role, assigned_section, is_active')
       .eq('id', data.user.id)
       .maybeSingle();
 
     if (profErr || !prof) {
       await supabase.auth.signOut();
+      await clearAllOfflineData();
+      localStorage.removeItem(LAST_AUTH_UID_KEY);
       throw new Error(
         'No staff/owner profile found for this account. Ask the Owner to add your profile row in Supabase.'
       );
     }
     if (!prof.is_active) {
       await supabase.auth.signOut();
+      await clearAllOfflineData();
+      localStorage.removeItem(LAST_AUTH_UID_KEY);
       throw new Error('This staff account is deactivated.');
     }
 
     setProfile(prof as UserProfile);
+    if (prof.role === 'owner') setOwnerSection('all');
     const scope: SectionFilter = prof.role === 'owner' ? 'all' : (prof.assigned_section ?? 'gym');
     void syncRemoteCacheToDexie(scope);
   };
 
   const signInDemo = async (preset: keyof typeof DEMO_PROFILES) => {
-    await seedDemoDatabaseIfEmpty();
     const chosen = DEMO_PROFILES[preset];
+    await ensureIsolatedUserCache(chosen.id);
+    await seedDemoDatabaseIfEmpty();
     localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(chosen));
     setProfile(chosen);
     if (chosen.role === 'owner') setOwnerSection('all');
   };
 
-  const signOut = async () => {
+  const signOut = async (options?: { force?: boolean }): Promise<boolean> => {
+    const unsynced = await countUnsyncedActions();
+    if (unsynced > 0 && !options?.force) {
+      const proceed = window.confirm(
+        `You have ${unsynced} unsynced offline action${unsynced === 1 ? '' : 's'} queued. Signing out will clear local offline data and discard unsynced items. Continue and sign out?`
+      );
+      if (!proceed) return false;
+    }
+
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
+
+    await clearAllOfflineData();
+    clearSignedPhotoCache();
     localStorage.removeItem(LOCAL_SESSION_KEY);
+    localStorage.removeItem(LAST_AUTH_UID_KEY);
+    setOwnerSection('all');
     setProfile(null);
+    return true;
   };
 
   return (

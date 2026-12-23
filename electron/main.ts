@@ -1,6 +1,12 @@
 import { app, BrowserWindow, session, shell } from 'electron';
 import path from 'node:path';
 
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+  'wa.me',
+  'api.whatsapp.com',
+  'web.whatsapp.com',
+]);
+
 let mainWindow: BrowserWindow | null = null;
 
 // Enforce single desktop instance
@@ -9,8 +15,21 @@ if (!gotLock) {
   app.quit();
 }
 
+function isAllowedExternalUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === 'https:' &&
+      ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
+
 function createMainWindow(): void {
   const iconPath = path.join(__dirname, '../build/icon.png');
+  const isProd = app.isPackaged;
 
   mainWindow = new BrowserWindow({
     width: 1360,
@@ -27,6 +46,8 @@ function createMainWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webSecurity: true,
+      devTools: !isProd,
     },
   });
 
@@ -34,21 +55,38 @@ function createMainWindow(): void {
     mainWindow?.show();
   });
 
-  // Open WhatsApp (wa.me) and external links in the user's default OS browser
+  // Block DevTools keyboard shortcuts in packaged production builds
+  if (isProd) {
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      const key = input.key.toLowerCase();
+      const isF12 = key === 'f12';
+      const isCtrlShiftDev = (input.control || input.meta) && input.shift && (key === 'i' || key === 'j' || key === 'c');
+      const isMacAltDev = input.meta && input.alt && (key === 'i' || key === 'j');
+      if (isF12 || isCtrlShiftDev || isMacAltDev) {
+        event.preventDefault();
+      }
+    });
+  }
+
+  // Strictly allow only WhatsApp HTTPS URLs to open in the OS browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://') || url.startsWith('http://')) {
+    if (isAllowedExternalUrl(url)) {
       void shell.openExternal(url);
     }
     return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (url.startsWith('https://') || url.startsWith('http://')) {
-      const devUrl = process.env.VITE_DEV_SERVER_URL;
-      if (!devUrl || !url.startsWith(devUrl)) {
-        event.preventDefault();
-        void shell.openExternal(url);
-      }
+    const devUrl = process.env.VITE_DEV_SERVER_URL;
+    if (devUrl && url.startsWith(devUrl)) {
+      return;
+    }
+    if (url.startsWith('file://')) {
+      return;
+    }
+    event.preventDefault();
+    if (isAllowedExternalUrl(url)) {
+      void shell.openExternal(url);
     }
   });
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Dumbbell, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 
@@ -34,15 +35,13 @@ export const LoginScreen: React.FC = () => {
             className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg"
             style={{ backgroundColor: accentColor, color: accentFg }}
           >
-            {branding.logo_url ? (
-              <img
-                src={branding.logo_url}
-                alt={branding.gym_name}
-                className="h-10 w-10 rounded-xl object-contain"
-              />
-            ) : (
-              <Dumbbell className="h-7 w-7" />
-            )}
+            <SecureImage
+              src={branding.logo_url}
+              alt={branding.gym_name}
+              eager
+              className="h-10 w-10 rounded-xl object-contain"
+              fallback={<Dumbbell className="h-7 w-7" />}
+            />
           </div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
             {branding.gym_name}

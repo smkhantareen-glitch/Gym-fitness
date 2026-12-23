@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
 import { Camera, Check, RefreshCw, Upload, User, X } from 'lucide-react';
+import { SecureImage } from '@/components/SecureImage';
 import { compressTo300WebP, formatBytesKB, type CompressedPhotoResult } from '@/lib/imageCompression';
+
+const MAX_RAW_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MB pre-decode cap
 
 interface PhotoCaptureProps {
   currentPhotoUrl?: string | null;
@@ -116,6 +119,18 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!file.type || !file.type.startsWith('image/')) {
+      setError('Invalid file type. Please select an image file (JPG, PNG, or WebP).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_RAW_PHOTO_BYTES) {
+      setError('Image file is too large (max 10 MB allowed before compression).');
+      e.target.value = '';
+      return;
+    }
+
     setProcessing(true);
     setError(null);
     try {
@@ -139,13 +154,17 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
 
       <div className="flex flex-wrap items-center gap-4">
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-          {previewUrl ? (
-            <img src={previewUrl} alt="Member preview" className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-slate-400">
-              <User className="h-10 w-10" />
-            </div>
-          )}
+          <SecureImage
+            src={previewUrl}
+            alt="Member preview"
+            eager
+            className="h-full w-full object-cover"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center text-slate-400">
+                <User className="h-10 w-10" />
+              </div>
+            }
+          />
           {processing && (
             <div className="absolute inset-0 flex items-center justify-center bg-slate-900/70">
               <RefreshCw className="h-5 w-5 animate-spin text-white" />

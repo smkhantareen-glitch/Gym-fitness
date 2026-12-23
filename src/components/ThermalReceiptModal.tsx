@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MessageCircle, Printer, X } from 'lucide-react';
+import { SecureImage } from '@/components/SecureImage';
 import { useBranding } from '@/contexts/BrandingContext';
 import { formatCurrency, formatDateShort, formatTimeShort } from '@/lib/dateUtils';
 import { buildReceiptWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
@@ -88,9 +89,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
             {/* Brand Header */}
             <div className="text-center">
               {branding.logo_url && (
-                <img
+                <SecureImage
                   src={branding.logo_url}
                   alt={branding.gym_name}
+                  eager
                   className="mx-auto mb-1.5 h-11 w-11 rounded-md object-contain"
                 />
               )}

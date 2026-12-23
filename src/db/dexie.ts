@@ -47,6 +47,51 @@ export class IronDojoOfflineDB extends Dexie {
 
 export const db = new IronDojoOfflineDB();
 
+/**
+ * Counts all pending or failed mutations in the offline sync queue.
+ */
+export async function countUnsyncedActions(): Promise<number> {
+  return db.syncQueue.where('status').anyOf(['pending', 'failed']).count();
+}
+
+/**
+ * Securely wipes all cached user/section data and sync queue from IndexedDB
+ * on sign-out or when switching between different authenticated accounts.
+ */
+export async function clearAllOfflineData(): Promise<void> {
+  await db.transaction(
+    'rw',
+    [
+      db.members,
+      db.plans,
+      db.payments,
+      db.attendance,
+      db.freezeLogs,
+      db.lockers,
+      db.products,
+      db.posSales,
+      db.expenses,
+      db.branding,
+      db.syncQueue,
+    ],
+    async () => {
+      await Promise.all([
+        db.members.clear(),
+        db.plans.clear(),
+        db.payments.clear(),
+        db.attendance.clear(),
+        db.freezeLogs.clear(),
+        db.lockers.clear(),
+        db.products.clear(),
+        db.posSales.clear(),
+        db.expenses.clear(),
+        db.branding.clear(),
+        db.syncQueue.clear(),
+      ]);
+    }
+  );
+}
+
 export const DEFAULT_BRANDING: BrandingSettings = {
   id: 1,
   gym_name: 'IronDojo Athletic Club',

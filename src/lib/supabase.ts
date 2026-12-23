@@ -33,9 +33,98 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 
 export const MEMBER_PHOTOS_BUCKET = 'member-photos';
 
+// In-memory cache of short-lived signed URLs (50 min TTL for 60 min signed URLs)
+interface SignedCacheEntry {
+  url: string;
+  expiresAt: number;
+}
+const signedPhotoCache = new Map<string, SignedCacheEntry>();
+const SIGNED_URL_TTL_SECONDS = 3600;
+const CACHE_TTL_MS = 50 * 60 * 1000;
+
+export function clearSignedPhotoCache(): void {
+  signedPhotoCache.clear();
+}
+
 /**
- * Uploads a 300x300 compressed WebP Blob to Supabase Storage bucket `member-photos`.
- * Falls back to the compressed base64 dataUrl when running offline or in local preview mode.
+ * Extracts a private storage object path (e.g. "gym/GYM-1001-123.webp") from either
+ * a stored relative path or a legacy Supabase Storage public/signed URL.
+ * Returns null for inline data:/blob: URLs or non-bucket external URLs.
+ */
+export function extractMemberPhotoPath(stored?: string | null): string | null {
+  if (!stored) return null;
+  const trimmed = stored.trim();
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+    return null;
+  }
+
+  // Legacy full Supabase storage URL: .../storage/v1/object/(public|sign)/member-photos/<path>
+  const markerMatch = trimmed.match(/\/storage\/v1\/object\/(?:public|sign)\/member-photos\/([^?#]+)/i);
+  if (markerMatch && markerMatch[1]) {
+    try {
+      return decodeURIComponent(markerMatch[1]);
+    } catch {
+      return markerMatch[1];
+    }
+  }
+
+  // Already a relative storage object path (e.g., "gym/GYM-1001-17349000.webp")
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return trimmed.replace(/^\/+/, '');
+  }
+
+  return null;
+}
+
+/**
+ * Resolves a stored member photo path or legacy URL into a short-lived signed URL
+ * from the private `member-photos` bucket (with in-memory caching & offline dataUrl support).
+ */
+export async function resolveMemberPhotoUrl(stored?: string | null): Promise<string | null> {
+  if (!stored) return null;
+  const trimmed = stored.trim();
+  if (!trimmed) return null;
+
+  // Offline / local compressed WebP data URLs render directly without network
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+    return trimmed;
+  }
+
+  const objectPath = extractMemberPhotoPath(trimmed);
+  if (!objectPath) {
+    // Non-bucket external HTTPS URL
+    return trimmed;
+  }
+
+  const cached = signedPhotoCache.get(objectPath);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.url;
+  }
+
+  if (!supabase || !navigator.onLine) {
+    // Return stale cached URL if available (browser HTTP cache may still hold it offline)
+    return cached?.url ?? null;
+  }
+
+  const { data, error } = await supabase.storage
+    .from(MEMBER_PHOTOS_BUCKET)
+    .createSignedUrl(objectPath, SIGNED_URL_TTL_SECONDS);
+
+  if (error || !data?.signedUrl) {
+    return cached?.url ?? null;
+  }
+
+  signedPhotoCache.set(objectPath, {
+    url: data.signedUrl,
+    expiresAt: Date.now() + CACHE_TTL_MS,
+  });
+  return data.signedUrl;
+}
+
+/**
+ * Uploads a 300x300 compressed WebP Blob to the private Supabase Storage bucket `member-photos`.
+ * Returns the bucket object path (e.g. `gym/GYM-1001-123.webp`) and pre-warms the local
+ * preview cache with `dataUrlFallback` so instant & offline display stays intact.
  */
 export async function uploadMemberPhoto(
   blob: Blob,
@@ -61,6 +150,11 @@ export async function uploadMemberPhoto(
     return dataUrlFallback;
   }
 
-  const { data } = supabase.storage.from(MEMBER_PHOTOS_BUCKET).getPublicUrl(filePath);
-  return data.publicUrl;
+  // Pre-warm cache with the local compressed WebP dataUrl for instant zero-latency rendering
+  signedPhotoCache.set(filePath, {
+    url: dataUrlFallback,
+    expiresAt: Date.now() + CACHE_TTL_MS,
+  });
+
+  return filePath;
 }
