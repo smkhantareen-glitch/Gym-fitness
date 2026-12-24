@@ -5,7 +5,11 @@ import { formatCurrency, formatDateShort, getMemberEffectiveStatus } from './dat
 /**
  * Formats a phone number for wa.me links using the gym's configured default country code.
  */
-export function formatWhatsAppNumber(phone: string, defaultCountryCode = '92'): string {
+export function formatWhatsAppNumber(
+  phone?: string | null,
+  defaultCountryCode = '92'
+): string {
+  if (!phone) return '';
   const digits = phone.replace(/\D/g, '');
   if (!digits) return '';
   if (phone.trim().startsWith('+')) return digits;
@@ -15,7 +19,11 @@ export function formatWhatsAppNumber(phone: string, defaultCountryCode = '92'): 
   return digits;
 }
 
-export function buildWhatsAppUrl(phone: string, message: string, defaultCountryCode = '92'): string {
+export function buildWhatsAppUrl(
+  phone: string | null | undefined,
+  message: string,
+  defaultCountryCode = '92'
+): string {
   const intl = formatWhatsAppNumber(phone, defaultCountryCode);
   const encoded = encodeURIComponent(message);
   return intl ? `https://wa.me/${intl}?text=${encoded}` : `https://wa.me/?text=${encoded}`;

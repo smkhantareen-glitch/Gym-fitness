@@ -25,6 +25,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
     member?.member_code || generateMemberCode(member?.section || writableSection)
   );
   const [fullName, setFullName] = useState(member?.full_name || '');
+  const [fatherName, setFatherName] = useState(member?.father_name || '');
   const [phone, setPhone] = useState(member?.phone || '');
   const [email, setEmail] = useState(member?.email || '');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(member?.gender || 'male');
@@ -88,8 +89,8 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!fullName.trim() || !phone.trim() || !memberCode.trim()) {
-      setError('Member Code, Full Name, and Phone Number are required.');
+    if (!fullName.trim() || !memberCode.trim()) {
+      setError('Member Code and Full Name are required.');
       return;
     }
 
@@ -112,7 +113,8 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
         member_code: memberCode.trim().toUpperCase(),
         section,
         full_name: fullName.trim(),
-        phone: phone.trim(),
+        father_name: fatherName.trim() || null,
+        phone: phone.trim() || null,
         email: email.trim() || null,
         gender,
         dob: dob || null,
@@ -122,11 +124,14 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
         status: member?.status || (endDate >= todayISO() ? 'active' : 'expired'),
         current_plan_id: chosenPlan?.id || member?.current_plan_id || null,
         plan_name: chosenPlan?.name || member?.plan_name || null,
+        join_date: member?.join_date || startDate,
         start_date: startDate,
         end_date: endDate,
         frozen_at: member?.frozen_at || null,
         frozen_days: member?.frozen_days || 0,
         freeze_reason: member?.freeze_reason || null,
+        monthly_fee: member?.monthly_fee ?? null,
+        payment_status: member?.payment_status ?? null,
         total_fee: Number(totalFee) || 0,
         paid_amount: Number(paidAmount) || 0,
         due_amount: dueAmount,
@@ -218,7 +223,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Full Name *
@@ -234,11 +239,22 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Phone / WhatsApp *
+                Father Name
+              </label>
+              <input
+                type="text"
+                value={fatherName}
+                onChange={(e) => setFatherName(e.target.value)}
+                placeholder="Optional"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Phone / WhatsApp (Optional)
               </label>
               <input
                 type="tel"
-                required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="03001234567"

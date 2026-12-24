@@ -282,7 +282,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                       <MemberStatusBadge member={m} />
                     </div>
                     <div className="tnum mt-0.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
-                      {m.phone} • Valid until {formatDateShort(m.end_date)}
+                      {m.phone || 'No phone'} • Valid until {formatDateShort(m.end_date)}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -291,15 +291,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                         Due: {formatCurrency(m.due_amount, cur)}
                       </span>
                     )}
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      WhatsApp
-                    </a>
+                    {m.phone ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                    ) : (
+                      <span className="rounded-lg border border-zinc-400/20 px-3 py-1.5 text-xs text-zinc-400">
+                        No Phone
+                      </span>
+                    )}
                   </div>
                 </div>
               );

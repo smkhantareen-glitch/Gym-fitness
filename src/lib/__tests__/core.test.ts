@@ -10,7 +10,18 @@ import {
 } from '@/lib/dateUtils';
 import { buildWhatsAppUrl, formatWhatsAppNumber } from '@/lib/whatsapp';
 import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
-import { sanitizeSpreadsheetCell, sanitizeSpreadsheetRow } from '@/lib/spreadsheet';
+import {
+  cleanFatherName,
+  cleanOptionalPhone,
+  collapseSpaces,
+  isSpreadsheetRowEmpty,
+  parseImportSection,
+  parseOptionalFee,
+  parsePakistaniOrExcelDate,
+  parsePaymentStatus,
+  sanitizeSpreadsheetCell,
+  sanitizeSpreadsheetRow,
+} from '@/lib/spreadsheet';
 
 describe('Membership Freeze/Unfreeze & Status Logic', () => {
   it('computes accurate end_date extension and cumulative frozen_days on unfreeze', () => {
@@ -132,5 +143,60 @@ describe('Spreadsheet Formula Injection Sanitization', () => {
       Title: "'=1+1",
       Amount: 500,
     });
+  });
+});
+
+describe('Bulk Excel Import Parsers (Pakistani Dates, Placeholders & Optional Phones)', () => {
+  it('parses strict Pakistani D/M/YY, D/M/YYYY, ISO, and Excel serial dates accurately', () => {
+    expect(parsePakistaniOrExcelDate('30/5/25')).toBe('2025-05-30');
+    expect(parsePakistaniOrExcelDate('21/2/25')).toBe('2025-02-21');
+    expect(parsePakistaniOrExcelDate('5/12/2024')).toBe('2024-12-05'); // day=5, month=12 (never US M/D/Y)
+    expect(parsePakistaniOrExcelDate('01-09-25')).toBe('2025-09-01');
+    expect(parsePakistaniOrExcelDate('2025-05-30')).toBe('2025-05-30');
+    expect(parsePakistaniOrExcelDate(45807)).toBe('2025-05-30'); // Excel serial for 2025-05-30
+    expect(parsePakistaniOrExcelDate('45709')).toBe('2025-02-21'); // Excel serial as string
+    expect(parsePakistaniOrExcelDate('31/2/25')).toBeNull(); // invalid calendar date
+    expect(parsePakistaniOrExcelDate('')).toBeNull();
+  });
+
+  it('cleans father_name placeholders ("F NAME", "N/A", "NA", "-", "") to null', () => {
+    expect(cleanFatherName('F NAME')).toBeNull();
+    expect(cleanFatherName('  f   name ')).toBeNull();
+    expect(cleanFatherName('N/A')).toBeNull();
+    expect(cleanFatherName('na')).toBeNull();
+    expect(cleanFatherName('-')).toBeNull();
+    expect(cleanFatherName('')).toBeNull();
+    expect(cleanFatherName('  KHAN   MUHAMMAD  ')).toBe('KHAN MUHAMMAD');
+    expect(collapseSpaces('  ATA   BALOCH ')).toBe('ATA BALOCH');
+  });
+
+  it('allows blank/placeholder phones cleanly and parses section, fee, paymentStatus, and empty rows', () => {
+    expect(cleanOptionalPhone('')).toBeNull();
+    expect(cleanOptionalPhone('   ')).toBeNull();
+    expect(cleanOptionalPhone('-')).toBeNull();
+    expect(cleanOptionalPhone('N/A')).toBeNull();
+    expect(cleanOptionalPhone('0')).toBeNull();
+    expect(cleanOptionalPhone('0300-1234567')).toBe('0300-1234567');
+    expect(cleanOptionalPhone(3001234567)).toBe('3001234567');
+
+    // Section detection with ID prefix fallback
+    expect(parseImportSection('Gym', 'GYM-1', 'boxing', true)).toBe('gym');
+    expect(parseImportSection('Boxing', 'BOX-2', 'gym', true)).toBe('boxing');
+    expect(parseImportSection('KARATE', 'KAR-3', 'gym', true)).toBe('karate');
+    expect(parseImportSection('', 'BOX-99', 'gym', true)).toBe('boxing');
+    expect(parseImportSection('', 'KAR-12', 'gym', true)).toBe('karate');
+    // Staff always locked to their assigned section
+    expect(parseImportSection('Boxing', 'BOX-2', 'gym', false)).toBe('gym');
+
+    expect(parseOptionalFee(1000)).toBe(1000);
+    expect(parseOptionalFee('1,500')).toBe(1500);
+    expect(parseOptionalFee('')).toBeNull();
+
+    expect(parsePaymentStatus('Paid')).toBe('paid');
+    expect(parsePaymentStatus('PENDING')).toBe('pending');
+    expect(parsePaymentStatus('')).toBeNull();
+
+    expect(isSpreadsheetRowEmpty({ id: '', name: '   ', phone: null })).toBe(true);
+    expect(isSpreadsheetRowEmpty({ id: 'GYM-1', name: '' })).toBe(false);
   });
 });

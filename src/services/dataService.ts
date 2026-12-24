@@ -38,7 +38,7 @@ const canUseRemote = () => Boolean(isSupabaseConfigured && supabase && navigator
 
 // Explicit minimal column projections (avoid select('*') over 4,000+ rows)
 const MEMBER_COLUMNS =
-  'id, member_code, section, full_name, phone, email, gender, dob, address, emergency_contact, photo_url, status, current_plan_id, plan_name, start_date, end_date, frozen_at, frozen_days, freeze_reason, total_fee, paid_amount, due_amount, has_pt_addon, notes, client_sync_id, created_at, updated_at';
+  'id, member_code, section, full_name, father_name, phone, email, gender, dob, address, emergency_contact, photo_url, status, current_plan_id, plan_name, join_date, start_date, end_date, frozen_at, frozen_days, freeze_reason, monthly_fee, payment_status, total_fee, paid_amount, due_amount, has_pt_addon, notes, client_sync_id, created_at, updated_at';
 
 const MEMBER_STATS_COLUMNS =
   'id, member_code, section, full_name, phone, status, end_date, frozen_days, due_amount';
@@ -172,7 +172,8 @@ export async function fetchMembersPage({
       if (!lower) return true;
       return (
         m.full_name.toLowerCase().includes(lower) ||
-        m.phone.toLowerCase().includes(lower) ||
+        (m.father_name || '').toLowerCase().includes(lower) ||
+        (m.phone || '').toLowerCase().includes(lower) ||
         m.member_code.toLowerCase().includes(lower)
       );
     })
@@ -500,29 +501,48 @@ export async function checkDuplicateMembers(
   const existingCodes = new Set<string>();
 
   if (canUseRemote() && supabase) {
-    const cleanPhones = Array.from(new Set(phones.filter(Boolean)));
-    const cleanCodes = Array.from(new Set(codes.filter(Boolean)));
+    // Only check non-empty phone numbers (blank/null phones never collide)
+    const rawPhones = Array.from(
+      new Set(
+        phones
+          .flatMap((p) => {
+            const trimmed = p.trim();
+            const norm = normalizePhone(trimmed);
+            return [trimmed, norm];
+          })
+          .filter(Boolean)
+      )
+    );
+    const cleanCodes = Array.from(
+      new Set(codes.map((c) => c.trim().toUpperCase()).filter(Boolean))
+    );
 
-    for (let i = 0; i < cleanPhones.length; i += 200) {
+    for (let i = 0; i < rawPhones.length; i += 200) {
       const { data } = await supabase
         .from('members')
         .select('phone')
-        .in('phone', cleanPhones.slice(i, i + 200));
-      data?.forEach((r) => existingPhones.add(normalizePhone(r.phone)));
+        .in('phone', rawPhones.slice(i, i + 200));
+      data?.forEach((r) => {
+        const norm = normalizePhone(r.phone || '');
+        if (norm) existingPhones.add(norm);
+      });
     }
     for (let i = 0; i < cleanCodes.length; i += 200) {
       const { data } = await supabase
         .from('members')
         .select('member_code')
         .in('member_code', cleanCodes.slice(i, i + 200));
-      data?.forEach((r) => existingCodes.add(r.member_code.toUpperCase()));
+      data?.forEach((r) => {
+        if (r.member_code) existingCodes.add(r.member_code.toUpperCase());
+      });
     }
   }
 
   const localMembers = await db.members.toArray();
   localMembers.forEach((m) => {
-    existingPhones.add(normalizePhone(m.phone));
-    existingCodes.add(m.member_code.toUpperCase());
+    const norm = normalizePhone(m.phone || '');
+    if (norm) existingPhones.add(norm);
+    if (m.member_code) existingCodes.add(m.member_code.toUpperCase());
   });
 
   return { existingPhones, existingCodes };
@@ -531,14 +551,14 @@ export async function checkDuplicateMembers(
 export async function bulkImportMembers(
   members: Member[],
   onProgress?: (done: number, total: number) => void
-): Promise<{ inserted: number; failed: number }> {
+): Promise<{ inserted: number; failed: number; errorMessage?: string | null }> {
   let inserted = 0;
   let failed = 0;
-  const chunkSize = 150;
+  let firstError: string | null = null;
+  const chunkSize = 200;
 
   for (let i = 0; i < members.length; i += chunkSize) {
     const chunk = members.slice(i, i + chunkSize);
-    await db.members.bulkPut(chunk);
 
     if (canUseRemote() && supabase) {
       const { error } = await supabase.from('members').upsert(chunk, {
@@ -546,17 +566,20 @@ export async function bulkImportMembers(
       });
       if (error) {
         failed += chunk.length;
+        if (!firstError) firstError = error.message;
       } else {
+        await db.members.bulkPut(chunk);
         inserted += chunk.length;
       }
     } else {
+      await db.members.bulkPut(chunk);
       inserted += chunk.length;
     }
 
     onProgress?.(Math.min(i + chunk.length, members.length), members.length);
   }
 
-  return { inserted, failed };
+  return { inserted, failed, errorMessage: firstError };
 }
 
 // ============================================================================
@@ -788,7 +811,7 @@ export async function collectMemberPayment(
     member_id: member.id,
     member_name: member.full_name,
     member_code: member.member_code,
-    member_phone: member.phone,
+    member_phone: member.phone || undefined,
     section: member.section,
     plan_id: plan?.id ?? null,
     plan_name: isDueOnlyPayment ? 'Due Balance Payment' : plan?.name ?? 'Fee Payment',
@@ -917,7 +940,7 @@ export async function searchMembersFastLocal(
     if (
       m.member_code.toLowerCase().includes(q) ||
       m.full_name.toLowerCase().includes(q) ||
-      m.phone.toLowerCase().includes(q)
+      (m.phone || '').toLowerCase().includes(q)
     ) {
       results.push(m);
       if (results.length >= limit) break;

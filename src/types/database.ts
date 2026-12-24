@@ -15,6 +15,7 @@ export type MemberStatusFilter =
 
 export type PlanDuration = 'monthly' | 'quarterly' | 'annual';
 export type PaymentMethod = 'cash' | 'card' | 'bank_transfer' | 'mobile_wallet';
+export type PaymentStatus = 'paid' | 'pending';
 export type LockerStatus = 'available' | 'assigned' | 'maintenance';
 export type ExpenseCategory =
   | 'rent'
@@ -65,7 +66,8 @@ export interface Member {
   member_code: string;
   section: Section;
   full_name: string;
-  phone: string;
+  father_name?: string | null;
+  phone: string | null;
   email?: string | null;
   gender: 'male' | 'female' | 'other';
   dob?: string | null;
@@ -75,11 +77,14 @@ export interface Member {
   status: MemberStatus;
   current_plan_id?: string | null;
   plan_name?: string | null;
+  join_date?: string | null;
   start_date: string;
   end_date: string;
   frozen_at?: string | null;
   frozen_days: number;
   freeze_reason?: string | null;
+  monthly_fee?: number | null;
+  payment_status?: PaymentStatus | null;
   total_fee: number;
   paid_amount: number;
   due_amount: number;

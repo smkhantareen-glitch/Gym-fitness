@@ -465,9 +465,21 @@ export const MembersScreen: React.FC = () => {
                           <div>
                             <div className="font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                               {m.full_name}
+                              {m.father_name && (
+                                <span className="ml-1.5 text-[11px] font-normal text-zinc-500 dark:text-[#A1A1AA]">
+                                  S/O {m.father_name}
+                                </span>
+                              )}
                             </div>
                             <div className="tnum font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-                              {m.member_code} • {m.phone}
+                              {m.member_code} •{' '}
+                              {m.phone ? (
+                                m.phone
+                              ) : (
+                                <span className="font-sans text-amber-600 dark:text-amber-400">
+                                  No phone
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -553,15 +565,24 @@ export const MembersScreen: React.FC = () => {
                                 <Snowflake className="h-3.5 w-3.5" />
                                 {m.status === 'frozen' ? 'Unfreeze' : 'Freeze'}
                               </button>
-                              <a
-                                href={waUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Send WhatsApp Reminder"
-                                className="btn-tactile rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5" />
-                              </a>
+                              {m.phone ? (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Send WhatsApp Reminder"
+                                  className="btn-tactile rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                </a>
+                              ) : (
+                                <span
+                                  title="No phone number on file"
+                                  className="cursor-not-allowed rounded-lg border border-zinc-400/20 bg-zinc-500/5 p-1.5 text-zinc-400 opacity-45"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                </span>
+                              )}
                             </>
                           )}
 

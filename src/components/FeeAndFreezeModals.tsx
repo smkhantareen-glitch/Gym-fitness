@@ -119,7 +119,7 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
         section: member.section,
         customer_name: member.full_name,
         member_code: member.member_code,
-        phone: member.phone,
+        phone: member.phone || undefined,
         payment_method: paymentMethod,
         items,
         subtotal: gross,

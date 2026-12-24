@@ -218,7 +218,7 @@ export async function seedDemoDatabaseIfEmpty(): Promise<void> {
         member_id: member.id,
         member_name: member.full_name,
         member_code: member.member_code,
-        member_phone: member.phone,
+        member_phone: member.phone || undefined,
         section,
         plan_id: plan.id,
         plan_name: plan.name,

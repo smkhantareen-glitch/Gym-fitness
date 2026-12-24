@@ -181,7 +181,7 @@ export const AttendanceScreen: React.FC = () => {
                         {m.full_name}
                       </div>
                       <div className="tnum font-mono text-xs text-zinc-500 dark:text-[#A1A1AA]">
-                        {m.member_code} • {m.phone}
+                        {m.member_code} • {m.phone || 'No phone'}
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <SectionBadge section={m.section} />

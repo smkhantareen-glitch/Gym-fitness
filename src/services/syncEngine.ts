@@ -131,7 +131,8 @@ async function pushQueueItemToSupabase(item: SyncQueueItem): Promise<void> {
           member_code: p.member_code,
           section: p.section,
           full_name: p.full_name,
-          phone: p.phone,
+          father_name: p.father_name || null,
+          phone: p.phone || null,
           email: p.email || null,
           gender: p.gender || 'male',
           dob: p.dob || null,
@@ -141,11 +142,14 @@ async function pushQueueItemToSupabase(item: SyncQueueItem): Promise<void> {
           status: p.status,
           current_plan_id: p.current_plan_id || null,
           plan_name: p.plan_name || null,
+          join_date: p.join_date || null,
           start_date: p.start_date,
           end_date: p.end_date,
           frozen_at: p.frozen_at || null,
           frozen_days: p.frozen_days ?? 0,
           freeze_reason: p.freeze_reason || null,
+          monthly_fee: p.monthly_fee ?? null,
+          payment_status: p.payment_status || null,
           total_fee: p.total_fee ?? 0,
           paid_amount: p.paid_amount ?? 0,
           due_amount: p.due_amount ?? 0,
@@ -272,7 +276,7 @@ export async function syncRemoteCacheToDexie(section: SectionFilter): Promise<nu
   if (!isSupabaseConfigured || !supabase || !navigator.onLine) return 0;
 
   const MEMBER_CACHE_COLUMNS =
-    'id, member_code, section, full_name, phone, email, gender, dob, address, emergency_contact, photo_url, status, current_plan_id, plan_name, start_date, end_date, frozen_at, frozen_days, freeze_reason, total_fee, paid_amount, due_amount, has_pt_addon, notes, client_sync_id, created_at, updated_at';
+    'id, member_code, section, full_name, father_name, phone, email, gender, dob, address, emergency_contact, photo_url, status, current_plan_id, plan_name, join_date, start_date, end_date, frozen_at, frozen_days, freeze_reason, monthly_fee, payment_status, total_fee, paid_amount, due_amount, has_pt_addon, notes, client_sync_id, created_at, updated_at';
 
   let syncedMembers = 0;
   let completedFullMemberFetch = true;
