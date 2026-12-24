@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Archive,
+  ArrowUpDown,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -17,7 +18,12 @@ import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort, generateReceiptNo } from '@/lib/dateUtils';
+import {
+  formatCurrency,
+  formatDateShort,
+  generateReceiptNo,
+  normalizeCurrencySymbol,
+} from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import {
   archiveMember,
@@ -25,6 +31,7 @@ import {
   fetchLatestMemberPayment,
   fetchMembersPage,
   restoreMember,
+  type MemberSortOption,
 } from '@/services/dataService';
 import type { Member, MemberStatusFilter, ReceiptData } from '@/types/database';
 
@@ -57,11 +64,12 @@ const PAGE_SIZE = 50;
 export const MembersScreen: React.FC = () => {
   const { activeSection, isOwner } = useAuth();
   const { branding, accentColor, accentFg } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<MemberStatusFilter>('all');
+  const [sortBy, setSortBy] = useState<MemberSortOption>('newest');
   const [page, setPage] = useState(1);
 
   const [rows, setRows] = useState<Member[]>([]);
@@ -104,11 +112,11 @@ export const MembersScreen: React.FC = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [activeSection, statusFilter]);
+  }, [activeSection, statusFilter, sortBy]);
 
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [activeSection, statusFilter, debouncedSearch, page, isOwner]);
+  }, [activeSection, statusFilter, sortBy, debouncedSearch, page, isOwner]);
 
   const loadPage = useCallback(async () => {
     setLoading(true);
@@ -117,6 +125,7 @@ export const MembersScreen: React.FC = () => {
         section: activeSection,
         status: statusFilter,
         search: debouncedSearch,
+        sort: sortBy,
         page,
         pageSize: PAGE_SIZE,
       });
@@ -126,7 +135,7 @@ export const MembersScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeSection, statusFilter, debouncedSearch, page]);
+  }, [activeSection, statusFilter, debouncedSearch, sortBy, page]);
 
   useEffect(() => {
     void loadPage();
@@ -314,12 +323,12 @@ export const MembersScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Status Filter Pills */}
+        {/* Status Filter Pills & Sort */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                ['all', 'All Active'],
+                ['all', 'All'],
                 ['active', 'Active'],
                 ['due_soon', 'Due Soon (≤7d)'],
                 ['frozen', 'Frozen'],
@@ -347,13 +356,31 @@ export const MembersScreen: React.FC = () => {
             })}
           </div>
 
-          <span className="tnum text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-            Showing {startIndex}–{endIndex} of{' '}
-            <strong className="text-zinc-900 dark:text-[#F4F4F5]">
-              {totalCount.toLocaleString()}
-            </strong>{' '}
-            • {querySource === 'supabase' ? 'Live • 50/page' : 'Offline Cache • 50/page'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+              <ArrowUpDown className="h-3.5 w-3.5 shrink-0" />
+              <span className="sr-only">Sort members</span>
+              <select
+                aria-label="Sort members"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as MemberSortOption)}
+                className="hairline-border rounded-lg bg-zinc-50 px-2 py-1 text-[11px] font-semibold text-zinc-700 focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5]"
+              >
+                <option value="newest">Sort: Newest &amp; Active</option>
+                <option value="expiring">Sort: Expiring Soonest</option>
+                <option value="code_asc">Sort: Code (A–Z)</option>
+                <option value="name_asc">Sort: Name (A–Z)</option>
+              </select>
+            </label>
+
+            <span className="tnum text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+              Showing {startIndex}–{endIndex} of{' '}
+              <strong className="text-zinc-900 dark:text-[#F4F4F5]">
+                {totalCount.toLocaleString()}
+              </strong>{' '}
+              • {querySource === 'supabase' ? 'Live • 50/page' : 'Offline Cache • 50/page'}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -420,25 +447,27 @@ export const MembersScreen: React.FC = () => {
       {/* Table */}
       <div className="surface-card overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left text-xs">
-            <thead className="hairline-b bg-zinc-50 text-[11px] uppercase tracking-wider text-zinc-500 dark:bg-[#18181B]/70 dark:text-[#A1A1AA]">
+          <table className="w-full min-w-[740px] text-left text-xs">
+            <thead className="hairline-b bg-zinc-50 text-[11px] uppercase tracking-wider text-zinc-500 dark:bg-[#18181B] dark:text-[#A1A1AA]">
               <tr>
                 {isOwner && (
-                  <th className="w-10 px-3 py-3 text-center">
+                  <th className="w-9 px-2.5 py-3 text-center">
                     <input
                       type="checkbox"
                       checked={allVisibleSelected}
                       onChange={toggleSelectAll}
                       aria-label="Select all members on this page"
-                      className="h-4 w-4 cursor-pointer rounded border-zinc-400 accent-amber-500"
+                      className="h-4 w-4 cursor-pointer rounded border border-zinc-300 bg-white accent-emerald-500 dark:border-zinc-700 dark:bg-zinc-900"
                     />
                   </th>
                 )}
-                <th className="px-4 py-3 font-semibold">Member</th>
-                <th className="px-4 py-3 font-semibold">Section &amp; Plan</th>
-                <th className="px-4 py-3 font-semibold">Status &amp; Validity</th>
-                <th className="px-4 py-3 font-semibold">Fee / Due</th>
-                <th className="w-20 px-4 py-3 text-right font-semibold">Actions</th>
+                <th className="px-3 py-3 font-semibold">Member</th>
+                <th className="w-[140px] px-2.5 py-3 font-semibold">Section &amp; Plan</th>
+                <th className="w-[158px] px-2.5 py-3 font-semibold">Status &amp; Validity</th>
+                <th className="w-[136px] px-2.5 py-3 font-semibold">Fee / Due</th>
+                <th className="sticky right-0 z-10 w-[68px] border-l border-zinc-200/70 bg-zinc-50 px-2.5 py-3 text-right font-semibold dark:border-white/[0.06] dark:bg-[#18181B]">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
@@ -496,46 +525,52 @@ export const MembersScreen: React.FC = () => {
                   return (
                     <tr
                       key={m.id}
-                      className={`transition hover:bg-zinc-50 dark:hover:bg-[#18181B] ${
+                      className={`group transition hover:bg-zinc-50 dark:hover:bg-[#18181B] ${
                         isChecked ? 'bg-red-500/[0.04] dark:bg-red-500/[0.06]' : ''
                       }`}
                     >
                       {isOwner && (
-                        <td className="w-10 px-3 py-3.5 text-center">
+                        <td className="w-9 px-2.5 py-3 text-center">
                           <input
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => toggleSelectRow(m.id)}
                             aria-label={`Select ${m.full_name} (${m.member_code})`}
-                            className="h-4 w-4 cursor-pointer rounded border-zinc-400 accent-amber-500"
+                            className="h-4 w-4 cursor-pointer rounded border border-zinc-300 bg-white accent-emerald-500 dark:border-zinc-700 dark:bg-zinc-900"
                           />
                         </td>
                       )}
 
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="hairline-border h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-[#18181B]">
+                      <td className="max-w-[290px] px-3 py-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="hairline-border h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-[#18181B]">
                             <SecureImage
                               src={m.photo_url}
                               alt={m.full_name}
                               className="h-full w-full object-cover"
                               fallback={
                                 <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                                  <User className="h-5 w-5" />
+                                  <User className="h-4 w-4" />
                                 </div>
                               }
                             />
                           </div>
-                          <div>
-                            <div className="font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+                          <div className="min-w-0 flex-1">
+                            <div
+                              title={m.full_name}
+                              className="truncate font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]"
+                            >
                               {m.full_name}
-                              {m.father_name && (
-                                <span className="ml-1.5 text-[11px] font-normal text-zinc-500 dark:text-[#A1A1AA]">
-                                  S/O {m.father_name}
-                                </span>
-                              )}
                             </div>
-                            <div className="tnum font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                            {m.father_name && (
+                              <div
+                                title={`S/O ${m.father_name}`}
+                                className="truncate text-[11px] font-normal text-zinc-500 dark:text-[#A1A1AA]"
+                              >
+                                S/O {m.father_name}
+                              </div>
+                            )}
+                            <div className="tnum truncate font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
                               {m.member_code} •{' '}
                               {m.phone ? (
                                 m.phone
@@ -549,7 +584,7 @@ export const MembersScreen: React.FC = () => {
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td className="w-[140px] px-2.5 py-3">
                         <div className="flex items-center gap-1.5">
                           <SectionBadge section={m.section} />
                           {m.has_pt_addon && (
@@ -558,33 +593,48 @@ export const MembersScreen: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                        <div
+                          title={m.plan_name || 'Standard Plan'}
+                          className="mt-1 max-w-[126px] truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]"
+                        >
                           {m.plan_name || 'Standard Plan'}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td className="w-[158px] px-2.5 py-3">
                         <MemberStatusBadge member={m} />
-                        <div className="tnum mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                        <div className="tnum mt-1 whitespace-nowrap text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
                           Ends:{' '}
                           <strong className="text-zinc-800 dark:text-zinc-200">
                             {formatDateShort(m.end_date)}
                           </strong>
-                          {m.frozen_days > 0 && ` • Frozen ${m.frozen_days}d`}
                         </div>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        {m.due_amount > 0 ? (
-                          <span className="tnum inline-flex rounded-lg border border-red-500/25 bg-red-500/12 px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-400">
-                            Due: {formatCurrency(m.due_amount, cur)}
-                          </span>
-                        ) : (
-                          <span className="text-xs font-semibold text-emerald-500">Paid Clear</span>
+                        {m.frozen_days > 0 && (
+                          <div className="tnum whitespace-nowrap text-[10px] text-sky-500">
+                            Frozen {m.frozen_days}d
+                          </div>
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="w-[136px] whitespace-nowrap px-2.5 py-3">
+                        {m.due_amount > 0 ? (
+                          <span className="tnum inline-flex whitespace-nowrap rounded-lg border border-red-500/25 bg-red-500/12 px-2 py-1 text-xs font-semibold text-red-600 dark:text-red-400">
+                            Due: {formatCurrency(m.due_amount, cur)}
+                          </span>
+                        ) : (
+                          <span className="whitespace-nowrap text-xs font-semibold text-emerald-500">
+                            Paid Clear
+                          </span>
+                        )}
+                      </td>
+
+                      <td
+                        className={`sticky right-0 z-10 w-[68px] border-l border-zinc-200/70 px-2.5 py-3 text-right transition-colors dark:border-white/[0.06] ${
+                          isChecked
+                            ? 'bg-red-50 group-hover:bg-red-100/70 dark:bg-[#191114] dark:group-hover:bg-[#221519]'
+                            : 'bg-white group-hover:bg-zinc-50 dark:bg-[#09090B] dark:group-hover:bg-[#18181B]'
+                        }`}
+                      >
                         <MemberActionsMenu
                           member={m}
                           isOwner={isOwner}

@@ -73,10 +73,13 @@ const BRANDING_COLUMNS =
 // ============================================================================
 // MEMBERS (Server-side search + 50 rows/page pagination optimized for 4,000+)
 // ============================================================================
+export type MemberSortOption = 'newest' | 'expiring' | 'code_asc' | 'name_asc';
+
 export interface MembersQueryParams {
   section: SectionFilter;
   status: MemberStatusFilter;
   search: string;
+  sort?: MemberSortOption;
   page: number;
   pageSize?: number;
 }
@@ -89,10 +92,42 @@ export interface PaginatedMembersResult {
   source: 'supabase' | 'dexie';
 }
 
+function compareMembersDeterministic(a: Member, b: Member, sort: MemberSortOption): number {
+  const cmpStr = (x?: string | null, y?: string | null) =>
+    (x || '').localeCompare(y || '', undefined, { sensitivity: 'base' });
+
+  if (sort === 'expiring') {
+    return (
+      cmpStr(a.end_date, b.end_date) ||
+      cmpStr(a.member_code, b.member_code) ||
+      cmpStr(a.id, b.id)
+    );
+  }
+  if (sort === 'code_asc') {
+    return cmpStr(a.member_code, b.member_code) || cmpStr(a.id, b.id);
+  }
+  if (sort === 'name_asc') {
+    return (
+      cmpStr(a.full_name, b.full_name) ||
+      cmpStr(a.member_code, b.member_code) ||
+      cmpStr(a.id, b.id)
+    );
+  }
+  // Default ('newest'): newest created first, then latest validity (active/recent on top),
+  // then member_code & id for 100% deterministic pagination across bulk-imported records.
+  return (
+    cmpStr(b.created_at, a.created_at) ||
+    cmpStr(b.end_date, a.end_date) ||
+    cmpStr(a.member_code, b.member_code) ||
+    cmpStr(a.id, b.id)
+  );
+}
+
 export async function fetchMembersPage({
   section,
   status,
   search,
+  sort = 'newest',
   page,
   pageSize = 50,
 }: MembersQueryParams): Promise<PaginatedMembersResult> {
@@ -106,9 +141,31 @@ export async function fetchMembersPage({
   if (canUseRemote() && supabase) {
     let query = supabase
       .from('members')
-      .select(MEMBER_COLUMNS, { count: 'exact' })
-      .order('created_at', { ascending: false })
-      .range(from, to);
+      .select(MEMBER_COLUMNS, { count: 'exact' });
+
+    if (sort === 'expiring') {
+      query = query
+        .order('end_date', { ascending: true })
+        .order('member_code', { ascending: true })
+        .order('id', { ascending: true });
+    } else if (sort === 'code_asc') {
+      query = query
+        .order('member_code', { ascending: true })
+        .order('id', { ascending: true });
+    } else if (sort === 'name_asc') {
+      query = query
+        .order('full_name', { ascending: true })
+        .order('member_code', { ascending: true })
+        .order('id', { ascending: true });
+    } else {
+      query = query
+        .order('created_at', { ascending: false })
+        .order('end_date', { ascending: false })
+        .order('member_code', { ascending: true })
+        .order('id', { ascending: true });
+    }
+
+    query = query.range(from, to);
 
     if (section !== 'all') {
       query = query.eq('section', section);
@@ -177,7 +234,7 @@ export async function fetchMembersPage({
         m.member_code.toLowerCase().includes(lower)
       );
     })
-    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    .sort((a, b) => compareMembersDeterministic(a, b, sort));
 
   return {
     rows: filtered.slice(from, to + 1),

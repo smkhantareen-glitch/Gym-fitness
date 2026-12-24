@@ -109,9 +109,20 @@ export function computeUnfreezeExtension(
   return { daysFrozenNow, newEndDate, totalFrozenDays };
 }
 
+export function normalizeCurrencySymbol(symbol?: string | null): string {
+  const trimmed = (symbol ?? '').trim().replace(/\s+/g, ' ');
+  if (!trimmed) return 'Rs.';
+  // Collapse accidental duplicate rupee prefixes like "Rs. PKR", "Rs PKR", "PKR Rs.", "Rs. Rs."
+  if (/^(?:rs\.?|pkr)(?:[\s/-]+(?:rs\.?|pkr))+$/i.test(trimmed)) {
+    return 'Rs.';
+  }
+  return trimmed;
+}
+
 export function formatCurrency(amount: number, symbol = 'Rs.'): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  return `${symbol} ${safe.toLocaleString('en-US', {
+  const cleanSymbol = normalizeCurrencySymbol(symbol);
+  return `${cleanSymbol} ${safe.toLocaleString('en-US', {
     minimumFractionDigits: safe % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;

@@ -20,6 +20,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --surface-canvas: #09090b;
   --surface-card: #111114;
   --surface-elevated: #18181b;

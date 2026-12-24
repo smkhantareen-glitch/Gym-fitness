@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { DEFAULT_BRANDING } from '@/db/dexie';
+import { normalizeCurrencySymbol } from '@/lib/dateUtils';
 import { fetchBrandingSettings, saveBrandingSettings } from '@/services/dataService';
 import type { BrandingSettings } from '@/types/database';
 
@@ -68,6 +69,7 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setBranding({
       ...data,
       primary_color: resolveAccentColor(data.primary_color),
+      currency_symbol: normalizeCurrencySymbol(data.currency_symbol),
     });
   };
 
@@ -82,8 +84,15 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [profile?.id, isDemoMode]);
 
   const updateBranding = async (next: BrandingSettings) => {
-    const saved = await saveBrandingSettings(next);
-    setBranding(saved);
+    const sanitized: BrandingSettings = {
+      ...next,
+      currency_symbol: normalizeCurrencySymbol(next.currency_symbol),
+    };
+    const saved = await saveBrandingSettings(sanitized);
+    setBranding({
+      ...saved,
+      currency_symbol: normalizeCurrencySymbol(saved.currency_symbol),
+    });
   };
 
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));

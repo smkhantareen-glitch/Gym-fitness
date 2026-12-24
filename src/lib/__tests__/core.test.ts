@@ -4,9 +4,11 @@ import {
   computeRestoredMemberStatus,
   computeUnfreezeExtension,
   diffDaysISO,
+  formatCurrency,
   getMemberEffectiveStatus,
   isMemberCheckInBlocked,
   isPermanentDeleteConfirmed,
+  normalizeCurrencySymbol,
 } from '@/lib/dateUtils';
 import { buildWhatsAppUrl, formatWhatsAppNumber } from '@/lib/whatsapp';
 import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
@@ -90,6 +92,20 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
   it('handles date arithmetic across year boundaries', () => {
     expect(addDaysISO('2026-12-25', 10)).toBe('2027-01-04');
     expect(diffDaysISO('2026-12-25', '2027-01-04')).toBe(10);
+  });
+
+  it('normalizes duplicate rupee currency prefixes like "Rs. PKR" to "Rs."', () => {
+    expect(normalizeCurrencySymbol('Rs. PKR')).toBe('Rs.');
+    expect(normalizeCurrencySymbol('  PKR Rs. ')).toBe('Rs.');
+    expect(normalizeCurrencySymbol('Rs PKR')).toBe('Rs.');
+    expect(normalizeCurrencySymbol('Rs.')).toBe('Rs.');
+    expect(normalizeCurrencySymbol('PKR')).toBe('PKR');
+    expect(normalizeCurrencySymbol('$')).toBe('$');
+    expect(normalizeCurrencySymbol('')).toBe('Rs.');
+
+    expect(formatCurrency(1000, 'Rs. PKR')).toBe('Rs. 1,000');
+    expect(formatCurrency(1500, 'PKR')).toBe('PKR 1,500');
+    expect(formatCurrency(25.5, '$')).toBe('$ 25.50');
   });
 });
 

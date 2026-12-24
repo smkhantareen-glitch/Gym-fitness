@@ -88,8 +88,8 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
 
   return (
     <div className="surface-canvas flex min-h-screen text-zinc-900 dark:text-[#F4F4F5]">
-      {/* Desktop Obsidian Sidebar */}
-      <aside className="hairline-r hidden w-64 shrink-0 flex-col bg-white dark:bg-[#111114] lg:flex">
+      {/* Desktop Obsidian Sidebar (Pinned to Viewport) */}
+      <aside className="hairline-r sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-white dark:bg-[#111114] lg:flex">
         <SidebarContent
           branding={branding}
           accentColor={accentColor}
@@ -372,7 +372,7 @@ const SidebarContent: React.FC<{
 
   return (
     <>
-      <div className="hairline-b flex items-center gap-3 px-5 py-4">
+      <div className="hairline-b flex shrink-0 items-center gap-3 px-5 py-4">
         <div
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs"
           style={{ backgroundColor: accentColor, color: accentFg }}
@@ -434,7 +434,7 @@ const SidebarContent: React.FC<{
         </div>
       </nav>
 
-      <div className="hairline-t p-4">
+      <div className="hairline-t shrink-0 p-4">
         <div className="surface-elevated mb-3 rounded-xl p-3">
           <div className="truncate text-xs font-semibold text-zinc-900 dark:text-[#F4F4F5]">
             {profile?.full_name || profile?.email}

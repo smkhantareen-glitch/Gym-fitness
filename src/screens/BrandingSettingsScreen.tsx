@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Palette, Save } from 'lucide-react';
 import { PhotoCapture } from '@/components/PhotoCapture';
 import { useBranding } from '@/contexts/BrandingContext';
+import { normalizeCurrencySymbol } from '@/lib/dateUtils';
 import type { CompressedPhotoResult } from '@/lib/imageCompression';
 import { uploadMemberPhoto } from '@/lib/supabase';
 import type { BrandingSettings } from '@/types/database';
@@ -38,7 +39,11 @@ export const BrandingSettingsScreen: React.FC = () => {
       if (newLogo) {
         logoUrl = await uploadMemberPhoto(newLogo.blob, newLogo.dataUrl, 'branding', 'club-logo');
       }
-      await updateBranding({ ...form, logo_url: logoUrl });
+      await updateBranding({
+        ...form,
+        logo_url: logoUrl,
+        currency_symbol: normalizeCurrencySymbol(form.currency_symbol),
+      });
       setNewLogo(null);
       setSavedNotice(true);
       window.setTimeout(() => setSavedNotice(false), 2500);
@@ -149,7 +154,7 @@ export const BrandingSettingsScreen: React.FC = () => {
                 type="text"
                 value={form.currency_symbol}
                 onChange={(e) => setForm((f) => ({ ...f, currency_symbol: e.target.value }))}
-                placeholder="Rs. / $ / AED"
+                placeholder="Rs. / PKR / $ / AED"
                 className="hairline-border w-full rounded-xl bg-zinc-50 px-3.5 py-2.5 text-sm dark:bg-[#18181B]"
               />
             </div>
