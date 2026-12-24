@@ -8,6 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { SectionBadge } from '@/components/StatusBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { isPermanentDeleteConfirmed } from '@/lib/dateUtils';
@@ -54,25 +55,26 @@ export const SuspendMemberModal: React.FC<SuspendMemberModalProps> = ({
   };
 
   return (
-    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card motion-modal w-full max-w-md rounded-2xl shadow-2xl">
-        <div className="hairline-b flex items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Ban className="h-5 w-5 text-rose-500" />
-            <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+    <ModalPortal>
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Ban className="h-5 w-5 shrink-0 text-rose-500" />
+            <h3 className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               Suspend / Ban Member
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#18181B]"
+            aria-label="Close modal"
+            className="shrink-0 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#18181B]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleConfirm} className="space-y-4 p-5">
+        <form onSubmit={handleConfirm} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           <div className="surface-elevated rounded-xl p-3.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold text-zinc-900 dark:text-[#F4F4F5]">
@@ -132,7 +134,7 @@ export const SuspendMemberModal: React.FC<SuspendMemberModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 };
 
@@ -229,13 +231,13 @@ export const PermanentDeleteMemberModal: React.FC<PermanentDeleteMemberModalProp
   };
 
   return (
-    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-      <div className="surface-card motion-modal flex max-h-[92vh] w-full max-w-lg flex-col rounded-2xl border border-red-500/35 shadow-2xl">
-        <div className="hairline-b flex items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-5 w-5 text-red-500" />
-            <div>
-              <h3 className="text-sm font-bold tracking-tight text-red-600 dark:text-red-400">
+    <ModalPortal backdropClassName="bg-black/75 backdrop-blur-sm">
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-red-500/35 shadow-2xl">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <ShieldAlert className="h-5 w-5 shrink-0 text-red-500" />
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-bold tracking-tight text-red-600 dark:text-red-400">
                 {isBulk
                   ? `Permanently Delete ${members.length} Members (Owner Only)`
                   : 'Permanently Delete Member (Owner Only)'}
@@ -248,13 +250,17 @@ export const PermanentDeleteMemberModal: React.FC<PermanentDeleteMemberModalProp
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#18181B]"
+            aria-label="Close modal"
+            className="shrink-0 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#18181B]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handlePermanentDelete} className="flex-1 space-y-4 overflow-y-auto p-5">
+        <form
+          onSubmit={handlePermanentDelete}
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5"
+        >
           {/* Target Summary */}
           {singleMember ? (
             <div className="surface-elevated rounded-xl p-3.5 text-xs">
@@ -427,6 +433,6 @@ export const PermanentDeleteMemberModal: React.FC<PermanentDeleteMemberModalProp
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

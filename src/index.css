@@ -27,6 +27,13 @@
   --surface-hairline: rgba(255, 255, 255, 0.07);
 }
 
+.dark input[type='date'],
+.dark input[type='month'],
+.dark input[type='time'],
+.dark input[type='datetime-local'] {
+  color-scheme: dark;
+}
+
 /* Athletic Obsidian Surface Utilities */
 .surface-canvas {
   background-color: var(--surface-canvas);
@@ -113,7 +120,7 @@ button:not(:disabled):active,
 }
 
 .motion-tab-enter {
-  animation: motion-fade-up 340ms var(--ease-smooth) both;
+  animation: motion-fade-up 340ms var(--ease-smooth) backwards;
 }
 
 .motion-stagger {

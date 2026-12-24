@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Save, X } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { PhotoCapture } from '@/components/PhotoCapture';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
@@ -154,11 +155,11 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
   };
 
   return (
-    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card motion-modal flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl shadow-2xl">
-        <div className="hairline-b flex items-center justify-between px-6 py-4">
-          <div>
-            <h3 className="text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+    <ModalPortal>
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-6 py-4">
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               {member ? `Edit Member — ${member.member_code}` : 'Register New Member'}
             </h3>
             <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
@@ -168,13 +169,18 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Close modal"
+            className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto p-6">
+        <form
+          id="member-form-modal"
+          onSubmit={handleSubmit}
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6"
+        >
           <PhotoCapture
             currentPhotoUrl={member?.photo_url}
             onCaptured={(res) => setCapturedPhoto(res)}
@@ -289,7 +295,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
                 type="date"
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm [color-scheme:light] dark:border-slate-700 dark:bg-slate-800 dark:[color-scheme:dark]"
               />
             </div>
             <div>
@@ -340,7 +346,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
                     const p = plans.find((x) => x.id === planId);
                     if (p) setEndDate(addDaysISO(e.target.value, p.duration_days));
                   }}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm [color-scheme:light] dark:border-slate-700 dark:bg-slate-900 dark:[color-scheme:dark]"
                 />
               </div>
               <div>
@@ -351,7 +357,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm [color-scheme:light] dark:border-slate-700 dark:bg-slate-900 dark:[color-scheme:dark]"
                 />
               </div>
             </div>
@@ -457,26 +463,27 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
               {error}
             </div>
           )}
-
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold transition disabled:opacity-60"
-            >
-              <Save className="h-4 w-4" />
-              {saving ? 'Saving...' : member ? 'Update Member' : 'Save Member'}
-            </button>
-          </div>
         </form>
+
+        <div className="hairline-t flex shrink-0 justify-end gap-2 px-6 py-3.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="member-form-modal"
+            disabled={saving}
+            className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold transition disabled:opacity-60"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? 'Saving...' : member ? 'Update Member' : 'Save Member'}
+          </button>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

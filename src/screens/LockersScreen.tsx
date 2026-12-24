@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, Plus, Search, Wrench, X } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { SectionBadge } from '@/components/StatusBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
@@ -307,11 +308,11 @@ export const LockersScreen: React.FC = () => {
 
       {/* Locker Assignment / Edit Modal */}
       {selected && (
-        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="surface-card motion-modal w-full max-w-md rounded-2xl shadow-2xl">
-            <div className="hairline-b flex items-center justify-between px-5 py-4">
-              <div>
-                <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+        <ModalPortal>
+          <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl">
+            <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                   Locker {selected.locker_number} ({selected.section.toUpperCase()})
                 </h3>
                 <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
@@ -321,13 +322,14 @@ export const LockersScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#18181B]"
+                aria-label="Close modal"
+                className="shrink-0 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#18181B]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4 p-5">
+            <form onSubmit={handleSaveEdit} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
                   Locker Status
@@ -457,7 +459,7 @@ export const LockersScreen: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

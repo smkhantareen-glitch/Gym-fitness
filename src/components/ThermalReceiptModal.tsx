@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MessageCircle, Printer, X } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { SecureImage } from '@/components/SecureImage';
 import { useBranding } from '@/contexts/BrandingContext';
 import {
@@ -44,19 +45,19 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
   };
 
   return (
-    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card motion-modal flex max-h-[92vh] w-full max-w-lg flex-col rounded-2xl shadow-2xl">
+    <ModalPortal>
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl shadow-2xl">
         {/* Header (hidden on print) */}
-        <div className="no-print hairline-b flex items-center justify-between px-5 py-3.5">
-          <div>
-            <h3 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+        <div className="no-print hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-3.5">
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               Thermal Receipt Preview
             </h3>
             <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
               Optimized for 58mm &amp; 80mm POS thermal printers
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="surface-elevated flex rounded-lg p-0.5">
               {(['58mm', '80mm'] as const).map((sz) => (
                 <button
@@ -84,7 +85,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
         </div>
 
         {/* Printable Thermal Paper Preview */}
-        <div className="flex flex-1 justify-center overflow-y-auto bg-slate-100 p-5 dark:bg-slate-950">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-100 p-5 dark:bg-slate-950">
+          <div className="flex justify-center">
           <div
             id="thermal-receipt-print-area"
             className={`${
@@ -203,10 +205,11 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
             <div className="text-center text-[10px] leading-snug">{branding.receipt_footer}</div>
             <div className="mt-1 text-center text-[9px]">*** COMPUTER GENERATED RECEIPT ***</div>
           </div>
+          </div>
         </div>
 
         {/* Actions (hidden on print) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3.5 dark:border-slate-800">
+        <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3.5 dark:border-slate-800">
           <a
             href={whatsappUrl}
             target="_blank"
@@ -235,6 +238,6 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
           </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

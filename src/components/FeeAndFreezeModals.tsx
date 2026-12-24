@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Banknote, Play, Snowflake, X } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import {
@@ -139,11 +140,11 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
   };
 
   return (
-    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card motion-modal w-full max-w-lg rounded-2xl shadow-2xl">
-        <div className="hairline-b flex items-center justify-between px-5 py-4">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+    <ModalPortal>
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl shadow-2xl">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
               Collect Fee — {member.full_name} ({member.member_code})
             </h3>
             <p className="text-xs text-slate-500">
@@ -154,13 +155,14 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Close modal"
+            className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           {/* Mode Switch */}
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -340,7 +342,7 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </ModalPortal>
   );
 };
 
@@ -382,25 +384,26 @@ export const FreezeMemberModal: React.FC<FreezeModalProps> = ({ member, onClose,
   };
 
   return (
-    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card motion-modal w-full max-w-md rounded-2xl shadow-2xl">
-        <div className="hairline-b flex items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Snowflake className="h-5 w-5 text-sky-500" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+    <ModalPortal>
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Snowflake className="h-5 w-5 shrink-0 text-sky-500" />
+            <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
               {isFrozen ? 'Unfreeze Membership' : 'Freeze / Hold Membership'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Close modal"
+            className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           <div className="rounded-xl bg-slate-100 p-3.5 text-xs dark:bg-slate-800">
             <div className="font-bold text-slate-900 dark:text-white">
               {member.full_name} ({member.member_code})
@@ -493,6 +496,6 @@ export const FreezeMemberModal: React.FC<FreezeModalProps> = ({ member, onClose,
           </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

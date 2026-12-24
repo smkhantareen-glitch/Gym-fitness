@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
 import { Camera, Check, RefreshCw, Upload, User, X } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { SecureImage } from '@/components/SecureImage';
 import { compressTo300WebP, formatBytesKB, type CompressedPhotoResult } from '@/lib/imageCompression';
 
@@ -213,8 +214,8 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
       />
 
       {webcamOpen && (
-        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-          <div className="surface-card motion-modal w-full max-w-sm rounded-2xl p-4 shadow-2xl">
+        <ModalPortal zIndexClass="z-[60]" backdropClassName="bg-black/80 backdrop-blur-sm">
+          <div className="surface-card motion-modal max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h4 className="text-sm font-semibold text-white">Capture Member Photo</h4>
               <button
@@ -252,7 +253,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

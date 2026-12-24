@@ -9,6 +9,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   addDaysISO,
@@ -439,14 +440,14 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
   const progressPct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-      <div className="surface-card motion-modal flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl shadow-2xl">
+    <ModalPortal>
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl">
         {/* Header */}
-        <div className="hairline-b flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-6 py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FileSpreadsheet className="h-5 w-5 shrink-0 text-emerald-500" />
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-bold text-slate-900 dark:text-white">
                 Bulk Excel / CSV Member Import Wizard
               </h3>
               <p className="text-xs text-slate-500">
@@ -458,13 +459,14 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Close modal"
+            className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
           {error && (
             <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-500">
               {error}
@@ -736,7 +738,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3.5 dark:border-slate-800">
+        <div className="flex shrink-0 items-center justify-between border-t border-slate-200 px-6 py-3.5 dark:border-slate-800">
           <button
             type="button"
             disabled={importing}
@@ -776,6 +778,6 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({ onClose, onImp
           )}
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

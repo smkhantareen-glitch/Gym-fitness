@@ -20,6 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { ModalPortal } from '@/components/ModalPortal';
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
@@ -137,29 +138,29 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="hairline-b sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 bg-white/85 px-4 py-3 backdrop-blur-md dark:bg-[#09090B]/85 lg:px-6">
-          <div className="flex items-center gap-3">
+        <header className="hairline-b sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 bg-white/85 px-4 py-3 backdrop-blur-md dark:bg-[#09090B]/85 lg:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="hairline-border rounded-xl p-2 text-zinc-600 hover:bg-zinc-100 dark:bg-[#111114] dark:text-zinc-300 dark:hover:bg-[#18181B] lg:hidden"
+              className="hairline-border shrink-0 rounded-xl p-2 text-zinc-600 hover:bg-zinc-100 dark:bg-[#111114] dark:text-zinc-300 dark:hover:bg-[#18181B] lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                 {currentTabTitle}
               </h1>
               {isDemoMode && (
-                <span className="text-[10px] font-medium text-amber-500">
+                <span className="block truncate text-[10px] font-medium text-amber-500">
                   Local Preview Mode (Set .env for live Supabase)
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             {/* Owner Section Switcher with GPU Sliding Spring Pill OR Staff Locked Badge */}
             {isOwner ? (
               <div
@@ -290,8 +291,8 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
 
       {/* Unsynced Offline Actions Warning Modal before Sign Out */}
       {signOutWarnOpen && (
-        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="surface-card motion-modal w-full max-w-md rounded-2xl p-5 shadow-2xl">
+        <ModalPortal>
+          <div className="surface-card motion-modal max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl p-5 shadow-2xl">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
                 <AlertTriangle className="h-5 w-5" />
@@ -338,7 +339,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
