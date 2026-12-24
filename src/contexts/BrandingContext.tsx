@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { DEFAULT_BRANDING } from '@/db/dexie';
 import { fetchBrandingSettings, saveBrandingSettings } from '@/services/dataService';
 import type { BrandingSettings } from '@/types/database';
@@ -36,6 +37,7 @@ interface BrandingContextValue {
 const BrandingContext = createContext<BrandingContextValue | null>(null);
 
 export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { profile, isDemoMode } = useAuth();
   const [branding, setBranding] = useState<BrandingSettings>(DEFAULT_BRANDING);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     const saved = localStorage.getItem(THEME_KEY);
@@ -70,8 +72,14 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   useEffect(() => {
+    // Only fetch branding_settings after authentication (or in local demo mode)
+    // to prevent unauthenticated 401/403 network requests on LoginScreen.
+    if (!profile && !isDemoMode) {
+      setBranding(DEFAULT_BRANDING);
+      return;
+    }
     void refreshBranding();
-  }, []);
+  }, [profile?.id, isDemoMode]);
 
   const updateBranding = async (next: BrandingSettings) => {
     const saved = await saveBrandingSettings(next);

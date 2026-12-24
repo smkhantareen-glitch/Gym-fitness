@@ -1453,6 +1453,12 @@ export async function fetchProfitLossSummary(
 // ============================================================================
 export async function fetchBrandingSettings(): Promise<BrandingSettings> {
   if (canUseRemote() && supabase) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) {
+      return DEFAULT_BRANDING;
+    }
     const { data } = await supabase
       .from('branding_settings')
       .select(BRANDING_COLUMNS)

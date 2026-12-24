@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dumbbell, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { Dumbbell, Eye, EyeOff, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
@@ -10,6 +10,7 @@ export const LoginScreen: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +29,7 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <div className="surface-canvas flex min-h-screen items-center justify-center px-4 py-8">
-      <div className="surface-card w-full max-w-md space-y-6 rounded-3xl p-7 shadow-2xl">
+      <div className="surface-card motion-modal w-full max-w-md space-y-6 rounded-3xl p-7 shadow-2xl">
         {/* Brand Logo */}
         <div className="text-center">
           <div
@@ -64,41 +65,65 @@ export const LoginScreen: React.FC = () => {
         {/* Supabase Email / Password Login */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
+            <label
+              htmlFor="login-email"
+              className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]"
+            >
               Staff / Owner Email
             </label>
             <div className="relative">
               <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <input
+                id="login-email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="owner@yahyafitness.com"
-                className="hairline-border w-full rounded-xl bg-zinc-50 py-2.5 pr-3.5 pl-10 text-sm text-zinc-900 transition focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                className="hairline-border w-full rounded-xl bg-zinc-50 py-2.5 pr-3.5 pl-10 text-base text-zinc-900 transition focus:border-amber-500/60 focus:outline-none sm:text-sm dark:bg-[#18181B] dark:text-[#F4F4F5]"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]">
+            <label
+              htmlFor="login-password"
+              className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]"
+            >
               Password
             </label>
             <div className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <input
-                type="password"
+                id="login-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="hairline-border w-full rounded-xl bg-zinc-50 py-2.5 pr-3.5 pl-10 text-sm text-zinc-900 transition focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                className="hairline-border w-full rounded-xl bg-zinc-50 py-2.5 pr-11 pl-10 text-base text-zinc-900 transition focus:border-amber-500/60 focus:outline-none sm:text-sm dark:bg-[#18181B] dark:text-[#F4F4F5]"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-[#A1A1AA] dark:hover:bg-[#27272A] dark:hover:text-[#F4F4F5]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-500 dark:text-red-400">
+            <div
+              role="alert"
+              className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-500 dark:text-red-400"
+            >
               {error}
             </div>
           )}
