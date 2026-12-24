@@ -260,7 +260,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
         </header>
 
         {/* Main Scrollable Content with Subtle Fade+Slide-Up on Tab Switch */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-20 lg:p-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-20 lg:p-6">
           <div key={activeTab} className="motion-tab-enter">
             {children}
           </div>

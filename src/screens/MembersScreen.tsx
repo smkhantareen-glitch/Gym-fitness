@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowUpDown,
@@ -79,6 +79,7 @@ export const MembersScreen: React.FC = () => {
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [bulkArchiving, setBulkArchiving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Owner-only bulk selection state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -116,6 +117,7 @@ export const MembersScreen: React.FC = () => {
 
   useEffect(() => {
     setSelectedIds(new Set());
+    tableScrollRef.current?.scrollTo({ top: 0 });
   }, [activeSection, statusFilter, sortBy, debouncedSearch, page, isOwner]);
 
   const loadPage = useCallback(async () => {
@@ -288,17 +290,17 @@ export const MembersScreen: React.FC = () => {
   const colSpan = isOwner ? 6 : 5;
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="surface-card flex flex-col gap-3 rounded-2xl p-4">
+    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-7rem)] lg:min-h-[460px] lg:overflow-hidden">
+      {/* Fixed Toolbar: Search, Import/Add, Status Filters & Sort */}
+      <div className="surface-card flex shrink-0 flex-col gap-3 rounded-2xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[240px] flex-1">
+          <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search members by name, phone, or member code..."
+              placeholder="Search name, phone, or code..."
               className="hairline-border w-full rounded-xl bg-zinc-50 py-2.5 pr-4 pl-10 text-sm text-zinc-900 transition focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5]"
             />
           </div>
@@ -386,7 +388,7 @@ export const MembersScreen: React.FC = () => {
 
       {/* Action Confirmation Notice */}
       {notice && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
           <span className="inline-flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             {notice}
@@ -404,7 +406,7 @@ export const MembersScreen: React.FC = () => {
 
       {/* Owner-Only Bulk Selection Action Bar */}
       {isOwner && selectedMembers.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/[0.07] px-4 py-3 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/[0.07] px-4 py-3 text-xs">
           <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-[#F4F4F5]">
             <span className="tnum inline-flex h-6 min-w-6 items-center justify-center rounded-lg bg-red-500/20 px-2 font-mono text-xs font-bold text-red-600 dark:text-red-300">
               {selectedMembers.length}
@@ -444,14 +446,14 @@ export const MembersScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Table */}
-      <div className="surface-card overflow-hidden rounded-2xl">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[740px] text-left text-xs">
-            <thead className="hairline-b bg-zinc-50 text-[11px] uppercase tracking-wider text-zinc-500 dark:bg-[#18181B] dark:text-[#A1A1AA]">
+      {/* Table Card: Sticky Header + Independently Scrollable Rows + Pinned Pagination */}
+      <div className="surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
+        <div ref={tableScrollRef} className="min-h-0 flex-1 overflow-auto">
+          <table className="w-full min-w-[740px] border-separate border-spacing-0 text-left text-xs">
+            <thead className="sticky top-0 z-20 text-[11px] uppercase tracking-wider text-zinc-500 dark:text-[#A1A1AA]">
               <tr>
                 {isOwner && (
-                  <th className="w-9 px-2.5 py-3 text-center">
+                  <th className="w-9 border-b border-zinc-200/80 bg-zinc-50 px-2.5 py-3 text-center dark:border-white/[0.08] dark:bg-[#0B0B0F]">
                     <input
                       type="checkbox"
                       checked={allVisibleSelected}
@@ -461,16 +463,24 @@ export const MembersScreen: React.FC = () => {
                     />
                   </th>
                 )}
-                <th className="px-3 py-3 font-semibold">Member</th>
-                <th className="w-[140px] px-2.5 py-3 font-semibold">Section &amp; Plan</th>
-                <th className="w-[158px] px-2.5 py-3 font-semibold">Status &amp; Validity</th>
-                <th className="w-[136px] px-2.5 py-3 font-semibold">Fee / Due</th>
-                <th className="sticky right-0 z-10 w-[68px] border-l border-zinc-200/70 bg-zinc-50 px-2.5 py-3 text-right font-semibold dark:border-white/[0.06] dark:bg-[#18181B]">
+                <th className="border-b border-zinc-200/80 bg-zinc-50 px-3 py-3 font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
+                  Member
+                </th>
+                <th className="w-[140px] border-b border-zinc-200/80 bg-zinc-50 px-2.5 py-3 font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
+                  Section &amp; Plan
+                </th>
+                <th className="w-[158px] border-b border-zinc-200/80 bg-zinc-50 px-2.5 py-3 font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
+                  Status &amp; Validity
+                </th>
+                <th className="w-[136px] border-b border-zinc-200/80 bg-zinc-50 px-2.5 py-3 font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
+                  Fee / Due
+                </th>
+                <th className="sticky top-0 right-0 z-30 w-[68px] border-b border-l border-zinc-200/80 bg-zinc-50 px-2.5 py-3 text-right font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+            <tbody className="[&>tr:not(:last-child)>td]:border-b [&>tr:not(:last-child)>td]:border-zinc-100 dark:[&>tr:not(:last-child)>td]:border-white/[0.06]">
               {loading ? (
                 [1, 2, 3, 4].map((n) => (
                   <tr key={n}>
@@ -679,8 +689,8 @@ export const MembersScreen: React.FC = () => {
           </table>
         </div>
 
-        {/* Server-Side Pagination Footer */}
-        <div className="hairline-t flex items-center justify-between px-4 py-3 text-xs">
+        {/* Server-Side Pagination Footer (Pinned) */}
+        <div className="hairline-t flex shrink-0 items-center justify-between px-4 py-3 text-xs">
           <span className="tnum text-zinc-500 dark:text-[#A1A1AA]">
             Page <strong className="text-zinc-900 dark:text-[#F4F4F5]">{page}</strong> of{' '}
             <strong className="text-zinc-900 dark:text-[#F4F4F5]">{totalPages}</strong>
