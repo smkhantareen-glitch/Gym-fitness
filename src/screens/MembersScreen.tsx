@@ -609,6 +609,11 @@ export const MembersScreen: React.FC = () => {
                             {formatDateShort(m.end_date)}
                           </strong>
                         </div>
+                        {m.join_date && (
+                          <div className="tnum whitespace-nowrap text-[10px] text-zinc-500/85 dark:text-[#A1A1AA]/80">
+                            Joined: {formatDateShort(m.join_date)}
+                          </div>
+                        )}
                         {m.frozen_days > 0 && (
                           <div className="tnum whitespace-nowrap text-[10px] text-sky-500">
                             Frozen {m.frozen_days}d
@@ -625,6 +630,11 @@ export const MembersScreen: React.FC = () => {
                           <span className="whitespace-nowrap text-xs font-semibold text-emerald-500">
                             Paid Clear
                           </span>
+                        )}
+                        {m.monthly_fee != null && m.monthly_fee > 0 && (
+                          <div className="tnum mt-1 whitespace-nowrap text-[10px] text-zinc-500 dark:text-[#A1A1AA]">
+                            Fee: {formatCurrency(m.monthly_fee, cur)}
+                          </div>
                         )}
                       </td>
 

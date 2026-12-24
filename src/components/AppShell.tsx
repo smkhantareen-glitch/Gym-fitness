@@ -110,7 +110,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
             className="motion-backdrop fixed inset-0 bg-black/75 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="motion-drawer hairline-r relative z-10 flex w-72 max-w-[82vw] flex-col bg-white shadow-2xl dark:bg-[#111114]">
+          <aside className="motion-drawer hairline-r relative z-10 flex h-full w-72 max-w-[82vw] flex-col overflow-hidden bg-white shadow-2xl dark:bg-[#111114]">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
@@ -401,7 +401,7 @@ const SidebarContent: React.FC<{
       </div>
 
       {/* Sidebar Nav with Smooth GPU Sliding Spring Pill (fixed 40px rows + 4px gap = 44px stride) */}
-      <nav className="flex-1 overflow-y-auto p-3">
+      <nav className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="relative flex flex-col gap-1">
           <span
             aria-hidden="true"

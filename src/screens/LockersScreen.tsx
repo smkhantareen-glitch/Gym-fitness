@@ -3,14 +3,21 @@ import { KeyRound, Plus, Search, Wrench, X } from 'lucide-react';
 import { SectionBadge } from '@/components/StatusBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { addDaysISO, formatCurrency, formatDateShort, todayISO, uuidv4 } from '@/lib/dateUtils';
+import {
+  addDaysISO,
+  formatCurrency,
+  formatDateShort,
+  normalizeCurrencySymbol,
+  todayISO,
+  uuidv4,
+} from '@/lib/dateUtils';
 import { fetchLockers, saveLocker, searchMembersFastLocal } from '@/services/dataService';
 import type { Locker, LockerStatus, Member, Section } from '@/types/database';
 
 export const LockersScreen: React.FC = () => {
   const { activeSection, isOwner, writableSection } = useAuth();
   const { branding, accentColor, accentFg } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [lockers, setLockers] = useState<Locker[]>([]);
   const [loading, setLoading] = useState(true);
@@ -257,10 +264,32 @@ export const LockersScreen: React.FC = () => {
                 <div className="mt-2.5 text-[11px]">
                   {l.status === 'assigned' ? (
                     <>
-                      <div className="truncate font-bold text-zinc-900 dark:text-[#F4F4F5]">
+                      <div
+                        title={
+                          l.member_name
+                            ? l.member_code
+                              ? `${l.member_name} (${l.member_code})`
+                              : l.member_name
+                            : 'Assigned (no member linked)'
+                        }
+                        className="truncate font-bold text-zinc-900 dark:text-[#F4F4F5]"
+                      >
                         {l.member_name || 'Assigned'}
                       </div>
-                      <div className="tnum opacity-80">Exp: {formatDateShort(l.expires_at)}</div>
+                      {l.member_code && (
+                        <div className="tnum truncate font-mono text-[10px] text-zinc-600 dark:text-[#A1A1AA]">
+                          {l.member_code}
+                        </div>
+                      )}
+                      {l.expires_at ? (
+                        <div className="tnum mt-0.5 opacity-80">
+                          Exp: {formatDateShort(l.expires_at)}
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 text-[10px] text-zinc-500 dark:text-[#A1A1AA]/75">
+                          No expiry set
+                        </div>
+                      )}
                     </>
                   ) : l.status === 'maintenance' ? (
                     <div className="font-semibold">Maintenance</div>

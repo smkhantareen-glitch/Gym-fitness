@@ -122,10 +122,13 @@ export function normalizeCurrencySymbol(symbol?: string | null): string {
 export function formatCurrency(amount: number, symbol = 'Rs.'): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   const cleanSymbol = normalizeCurrencySymbol(symbol);
-  return `${cleanSymbol} ${safe.toLocaleString('en-US', {
-    minimumFractionDigits: safe % 1 === 0 ? 0 : 2,
+  const isNegative = safe < 0;
+  const abs = Math.abs(safe);
+  const formatted = abs.toLocaleString('en-US', {
+    minimumFractionDigits: abs % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
-  })}`;
+  });
+  return `${isNegative ? '-' : ''}${cleanSymbol} ${formatted}`;
 }
 
 export function formatDateShort(iso?: string | null): string {

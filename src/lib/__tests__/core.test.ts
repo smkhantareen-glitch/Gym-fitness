@@ -106,6 +106,10 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
     expect(formatCurrency(1000, 'Rs. PKR')).toBe('Rs. 1,000');
     expect(formatCurrency(1500, 'PKR')).toBe('PKR 1,500');
     expect(formatCurrency(25.5, '$')).toBe('$ 25.50');
+    expect(formatCurrency(-4200, 'Rs.')).toBe('-Rs. 4,200');
+    expect(formatCurrency(-4200, 'Rs. PKR')).toBe('-Rs. 4,200');
+    expect(formatCurrency(-12.5, '$')).toBe('-$ 12.50');
+    expect(formatCurrency(-0, 'Rs.')).toBe('Rs. 0');
   });
 });
 
