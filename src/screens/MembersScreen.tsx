@@ -1,33 +1,28 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Archive,
-  ArchiveRestore,
-  Ban,
-  Banknote,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Edit3,
   FileSpreadsheet,
-  MessageCircle,
   Plus,
-  RotateCcw,
   Search,
-  Snowflake,
   Trash2,
   User,
   Users,
   X,
 } from 'lucide-react';
+import { MemberActionsMenu } from '@/components/MemberActionsMenu';
 import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort } from '@/lib/dateUtils';
+import { formatCurrency, formatDateShort, generateReceiptNo } from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import {
   archiveMember,
   archiveMembersBulk,
+  fetchLatestMemberPayment,
   fetchMembersPage,
   restoreMember,
 } from '@/services/dataService';
@@ -184,6 +179,75 @@ export const MembersScreen: React.FC = () => {
         `${restored.full_name} (${restored.member_code}) restored as ${restored.status === 'active' ? 'Active' : 'Expired'}.`
       );
       await loadPage();
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const handlePrintThermalReceipt = async (m: Member) => {
+    setBusyRowId(m.id);
+    try {
+      const latest = await fetchLatestMemberPayment(m.id);
+      if (latest) {
+        const items: ReceiptData['items'] = [];
+        if (latest.plan_fee > 0) {
+          items.push({ label: latest.plan_name || 'Membership Plan', amount: latest.plan_fee });
+        }
+        if (latest.admission_fee > 0) {
+          items.push({ label: 'Admission Fee', amount: latest.admission_fee });
+        }
+        if (latest.pt_addon_fee > 0) {
+          items.push({ label: 'Personal Training Add-On', amount: latest.pt_addon_fee });
+        }
+        if (items.length === 0) {
+          items.push({
+            label: latest.plan_name || 'Membership Fee Payment',
+            amount: latest.net_amount || latest.amount_paid,
+          });
+        }
+        setReceipt({
+          type: 'membership',
+          receipt_no: latest.receipt_no,
+          date_iso: latest.paid_at,
+          section: m.section,
+          customer_name: m.full_name,
+          member_code: m.member_code,
+          phone: m.phone || undefined,
+          payment_method: latest.payment_method,
+          items,
+          subtotal: latest.net_amount + latest.discount,
+          discount: latest.discount,
+          total: latest.net_amount,
+          amount_paid: latest.amount_paid,
+          balance_due: latest.due_after,
+          valid_until: m.end_date,
+          notes: latest.notes || undefined,
+        });
+        return;
+      }
+
+      // Fallback summary receipt when no historical payment row exists yet
+      const baseFee = m.monthly_fee ?? m.total_fee ?? 0;
+      const paid = m.paid_amount ?? (m.payment_status === 'paid' ? baseFee : 0);
+      const due = m.due_amount ?? (m.payment_status === 'pending' ? baseFee : 0);
+      setReceipt({
+        type: 'membership',
+        receipt_no: generateReceiptNo('FEE'),
+        date_iso: new Date().toISOString(),
+        section: m.section,
+        customer_name: m.full_name,
+        member_code: m.member_code,
+        phone: m.phone || undefined,
+        payment_method: 'cash',
+        items: [{ label: m.plan_name || 'Membership Fee Summary', amount: baseFee }],
+        subtotal: baseFee,
+        discount: 0,
+        total: baseFee,
+        amount_paid: paid,
+        balance_due: due,
+        valid_until: m.end_date,
+        notes: 'Membership fee summary',
+      });
     } finally {
       setBusyRowId(null);
     }
@@ -356,7 +420,7 @@ export const MembersScreen: React.FC = () => {
       {/* Table */}
       <div className="surface-card overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left text-xs">
+          <table className="w-full min-w-[780px] text-left text-xs">
             <thead className="hairline-b bg-zinc-50 text-[11px] uppercase tracking-wider text-zinc-500 dark:bg-[#18181B]/70 dark:text-[#A1A1AA]">
               <tr>
                 {isOwner && (
@@ -374,7 +438,7 @@ export const MembersScreen: React.FC = () => {
                 <th className="px-4 py-3 font-semibold">Section &amp; Plan</th>
                 <th className="px-4 py-3 font-semibold">Status &amp; Validity</th>
                 <th className="px-4 py-3 font-semibold">Fee / Due</th>
-                <th className="px-4 py-3 text-right font-semibold">Quick Actions</th>
+                <th className="w-20 px-4 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
@@ -520,116 +584,32 @@ export const MembersScreen: React.FC = () => {
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          {isSuspended || isArchived ? (
-                            <button
-                              type="button"
-                              disabled={isRowBusy}
-                              title={
-                                isSuspended
-                                  ? 'Restore / Reactivate Member'
-                                  : 'Restore Member to Active List'
-                              }
-                              onClick={() => void handleRestore(m)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
-                            >
-                              {isArchived ? (
-                                <ArchiveRestore className="h-3.5 w-3.5" />
-                              ) : (
-                                <RotateCcw className="h-3.5 w-3.5" />
-                              )}
-                              {isRowBusy ? 'Restoring...' : isSuspended ? 'Reactivate' : 'Restore'}
-                            </button>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                title="Collect Fee / Renew"
-                                onClick={() => setFeeMember(m)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
-                              >
-                                <Banknote className="h-3.5 w-3.5" />
-                                Fee
-                              </button>
-                              <button
-                                type="button"
-                                title={m.status === 'frozen' ? 'Unfreeze' : 'Freeze / Hold'}
-                                onClick={() => setFreezeTarget(m)}
-                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                                  m.status === 'frozen'
-                                    ? 'bg-sky-600 text-white hover:bg-sky-500'
-                                    : 'surface-elevated text-zinc-700 hover:brightness-110 dark:text-zinc-200'
-                                }`}
-                              >
-                                <Snowflake className="h-3.5 w-3.5" />
-                                {m.status === 'frozen' ? 'Unfreeze' : 'Freeze'}
-                              </button>
-                              {m.phone ? (
-                                <a
-                                  href={waUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="Send WhatsApp Reminder"
-                                  className="btn-tactile rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-                                >
-                                  <MessageCircle className="h-3.5 w-3.5" />
-                                </a>
-                              ) : (
-                                <span
-                                  title="No phone number on file"
-                                  className="cursor-not-allowed rounded-lg border border-zinc-400/20 bg-zinc-500/5 p-1.5 text-zinc-400 opacity-45"
-                                >
-                                  <MessageCircle className="h-3.5 w-3.5" />
-                                </span>
-                              )}
-                            </>
-                          )}
-
-                          {!isSuspended && !isArchived && (
-                            <button
-                              type="button"
-                              title="Suspend / Ban Member (Blocks Check-In)"
-                              onClick={() => setSuspendTarget(m)}
-                              className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400"
-                            >
-                              <Ban className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-
-                          {!isArchived && (
-                            <button
-                              type="button"
-                              disabled={isRowBusy}
-                              title="Archive Member (Hides from active list, preserves history)"
-                              onClick={() => void handleArchive(m)}
-                              className="surface-elevated rounded-lg p-1.5 text-zinc-600 transition hover:text-zinc-900 disabled:opacity-50 dark:text-[#A1A1AA] dark:hover:text-white"
-                            >
-                              <Archive className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            title="Edit Member"
-                            onClick={() => setEditingMember(m)}
-                            className="surface-elevated rounded-lg p-1.5 text-zinc-600 transition hover:text-amber-500 dark:text-[#A1A1AA]"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-
-                          {/* Owner-Only Permanent Delete */}
-                          {isOwner && (
-                            <button
-                              type="button"
-                              title="Permanently Delete Member (Owner Only)"
-                              onClick={() => setDeleteTargets([m])}
-                              className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-600 transition hover:bg-red-500/20 dark:text-red-400"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
+                      <td className="px-4 py-3.5 text-right">
+                        <MemberActionsMenu
+                          member={m}
+                          isOwner={isOwner}
+                          whatsappUrl={waUrl}
+                          busy={isRowBusy}
+                          onEdit={() => setEditingMember(m)}
+                          onCollectFee={() => setFeeMember(m)}
+                          onPrintReceipt={() => void handlePrintThermalReceipt(m)}
+                          onFreezeToggle={() => setFreezeTarget(m)}
+                          onSuspendOrReactivate={() => {
+                            if (isSuspended) {
+                              void handleRestore(m);
+                            } else {
+                              setSuspendTarget(m);
+                            }
+                          }}
+                          onArchiveOrRestore={() => {
+                            if (isArchived) {
+                              void handleRestore(m);
+                            } else {
+                              void handleArchive(m);
+                            }
+                          }}
+                          onDeletePermanently={() => setDeleteTargets([m])}
+                        />
                       </td>
                     </tr>
                   );

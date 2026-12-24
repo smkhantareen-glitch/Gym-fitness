@@ -904,6 +904,27 @@ export async function fetchRecentPayments(section: SectionFilter, limit = 100): 
   return list.sort((a, b) => b.paid_at.localeCompare(a.paid_at)).slice(0, limit);
 }
 
+/**
+ * Fetches the most recent fee payment for a specific member (used for Print Thermal Receipt).
+ */
+export async function fetchLatestMemberPayment(memberId: string): Promise<Payment | null> {
+  if (canUseRemote() && supabase) {
+    const { data } = await supabase
+      .from('payments')
+      .select(PAYMENT_COLUMNS)
+      .eq('member_id', memberId)
+      .order('paid_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (data) return data as Payment;
+  }
+
+  const local = await db.payments.where('member_id').equals(memberId).toArray();
+  if (local.length === 0) return null;
+  local.sort((a, b) => b.paid_at.localeCompare(a.paid_at));
+  return local[0];
+}
+
 // ============================================================================
 // MANUAL ATTENDANCE (<200ms offline-first check-in + Dexie sync queue)
 // ============================================================================
