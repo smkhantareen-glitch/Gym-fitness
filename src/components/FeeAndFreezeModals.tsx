@@ -6,6 +6,7 @@ import {
   computeUnfreezeExtension,
   formatCurrency,
   formatDateShort,
+  normalizeCurrencySymbol,
   todayISO,
 } from '@/lib/dateUtils';
 import {
@@ -39,7 +40,7 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
 }) => {
   const { profile } = useAuth();
   const { branding } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [plans, setPlans] = useState<Plan[]>([]);
   const [mode, setMode] = useState<'renew' | 'due'>(member.due_amount > 0 ? 'due' : 'renew');

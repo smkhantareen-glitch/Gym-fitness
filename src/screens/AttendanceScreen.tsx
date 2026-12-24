@@ -20,6 +20,7 @@ import {
   formatDateShort,
   formatTimeShort,
   isMemberCheckInBlocked,
+  normalizeCurrencySymbol,
   todayISO,
 } from '@/lib/dateUtils';
 import {
@@ -32,7 +33,7 @@ import type { AttendanceRecord, Member } from '@/types/database';
 export const AttendanceScreen: React.FC = () => {
   const { activeSection, profile } = useAuth();
   const { branding } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<Member[]>([]);

@@ -15,7 +15,13 @@ const ProfitLossSectionChart = lazy(() =>
 );
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { currentMonthISO, formatCurrency, formatDateShort, todayISO } from '@/lib/dateUtils';
+import {
+  currentMonthISO,
+  formatCurrency,
+  formatDateShort,
+  normalizeCurrencySymbol,
+  todayISO,
+} from '@/lib/dateUtils';
 import { sanitizeSpreadsheetRow } from '@/lib/spreadsheet';
 import {
   deleteExpense,
@@ -37,7 +43,7 @@ import {
 export const ExpensesProfitLossScreen: React.FC = () => {
   const { activeSection, profile } = useAuth();
   const { branding } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [month, setMonth] = useState(currentMonthISO());
   const [summary, setSummary] = useState<ProfitLossSummary | null>(null);

@@ -1,3 +1,4 @@
+import { normalizeCurrencySymbol } from '@/lib/dateUtils';
 import { db } from '@/db/dexie';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { SectionFilter, SyncEntity, SyncQueueItem } from '@/types/database';
@@ -352,7 +353,12 @@ export async function syncRemoteCacheToDexie(section: SectionFilter): Promise<nu
   if (plansRes.data) await db.plans.bulkPut(plansRes.data);
   if (lockersRes.data) await db.lockers.bulkPut(lockersRes.data);
   if (productsRes.data) await db.products.bulkPut(productsRes.data);
-  if (brandingRes.data) await db.branding.put(brandingRes.data);
+  if (brandingRes.data) {
+    await db.branding.put({
+      ...brandingRes.data,
+      currency_symbol: normalizeCurrencySymbol(brandingRes.data.currency_symbol),
+    });
+  }
 
   return syncedMembers;
 }

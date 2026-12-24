@@ -112,8 +112,12 @@ export function computeUnfreezeExtension(
 export function normalizeCurrencySymbol(symbol?: string | null): string {
   const trimmed = (symbol ?? '').trim().replace(/\s+/g, ' ');
   if (!trimmed) return 'Rs.';
-  // Collapse accidental duplicate rupee prefixes like "Rs. PKR", "Rs PKR", "PKR Rs.", "Rs. Rs."
-  if (/^(?:rs\.?|pkr)(?:[\s/-]+(?:rs\.?|pkr))+$/i.test(trimmed)) {
+  // Collapse accidental duplicate or combined rupee prefixes like "Rs. PKR", "Rs (PKR)", "PKR / Rs.", "Rs. Rs."
+  const tokens = trimmed
+    .replace(/[()]/g, ' ')
+    .split(/[\s/-]+/)
+    .filter(Boolean);
+  if (tokens.length > 1 && tokens.every((t) => /^(?:rs\.?|pkr)$/i.test(t))) {
     return 'Rs.';
   }
   return trimmed;

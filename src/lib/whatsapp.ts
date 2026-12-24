@@ -1,6 +1,11 @@
 import type { BrandingSettings, Member, ReceiptData } from '@/types/database';
 import { SECTION_META } from '@/types/database';
-import { formatCurrency, formatDateShort, getMemberEffectiveStatus } from './dateUtils';
+import {
+  formatCurrency,
+  formatDateShort,
+  getMemberEffectiveStatus,
+  normalizeCurrencySymbol,
+} from './dateUtils';
 
 /**
  * Formats a phone number for wa.me links using the gym's configured default country code.
@@ -33,7 +38,7 @@ export function buildReceiptWhatsAppMessage(
   receipt: ReceiptData,
   branding: BrandingSettings
 ): string {
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
   const lines = [
     `*${branding.gym_name}*`,
     `Receipt: *${receipt.receipt_no}*`,
@@ -64,7 +69,7 @@ export function buildReminderWhatsAppMessage(
   member: Member,
   branding: BrandingSettings
 ): string {
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
   const eff = getMemberEffectiveStatus(member);
   const sectionLabel = SECTION_META[member.section].label;
 

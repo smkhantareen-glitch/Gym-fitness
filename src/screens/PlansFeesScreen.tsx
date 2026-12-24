@@ -4,7 +4,12 @@ import { SectionBadge } from '@/components/StatusBadge';
 import { ThermalReceiptModal } from '@/components/ThermalReceiptModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort, formatTimeShort } from '@/lib/dateUtils';
+import {
+  formatCurrency,
+  formatDateShort,
+  formatTimeShort,
+  normalizeCurrencySymbol,
+} from '@/lib/dateUtils';
 import type { NavTab } from '@/screens/DashboardScreen';
 import { deletePlan, fetchPlans, fetchRecentPayments, savePlan } from '@/services/dataService';
 import type { Payment, Plan, PlanDuration, ReceiptData, Section } from '@/types/database';
@@ -16,7 +21,7 @@ interface PlansFeesScreenProps {
 export const PlansFeesScreen: React.FC<PlansFeesScreenProps> = ({ onNavigate }) => {
   const { activeSection, isOwner, writableSection } = useAuth();
   const { branding } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [plans, setPlans] = useState<Plan[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);

@@ -12,7 +12,12 @@ import { SectionBadge } from '@/components/StatusBadge';
 import { ThermalReceiptModal } from '@/components/ThermalReceiptModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort, formatTimeShort } from '@/lib/dateUtils';
+import {
+  formatCurrency,
+  formatDateShort,
+  formatTimeShort,
+  normalizeCurrencySymbol,
+} from '@/lib/dateUtils';
 import {
   fetchPosSales,
   fetchProducts,
@@ -31,7 +36,7 @@ import type {
 export const PosSupplementsScreen: React.FC = () => {
   const { activeSection, isOwner, profile, writableSection } = useAuth();
   const { branding } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [products, setProducts] = useState<SupplementProduct[]>([]);
   const [sales, setSales] = useState<PosSale[]>([]);
@@ -526,7 +531,7 @@ export const PosSupplementsScreen: React.FC = () => {
               type="button"
               disabled={cart.length === 0 || checkingOut}
               onClick={() => void handleCheckout()}
-              className="w-full rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+              className="w-full rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:border disabled:border-zinc-300 disabled:bg-zinc-200 disabled:text-zinc-500 disabled:shadow-none dark:disabled:border-white/[0.08] dark:disabled:bg-zinc-800/90 dark:disabled:text-zinc-400"
             >
               {checkingOut ? 'Processing Sale...' : 'Complete Sale & Update Stock'}
             </button>

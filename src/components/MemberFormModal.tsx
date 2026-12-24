@@ -3,7 +3,13 @@ import { Save, X } from 'lucide-react';
 import { PhotoCapture } from '@/components/PhotoCapture';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { addDaysISO, formatCurrency, generateMemberCode, todayISO } from '@/lib/dateUtils';
+import {
+  addDaysISO,
+  formatCurrency,
+  generateMemberCode,
+  normalizeCurrencySymbol,
+  todayISO,
+} from '@/lib/dateUtils';
 import type { CompressedPhotoResult } from '@/lib/imageCompression';
 import { uploadMemberPhoto } from '@/lib/supabase';
 import { fetchPlans, saveMember } from '@/services/dataService';
@@ -18,7 +24,7 @@ interface MemberFormModalProps {
 export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClose, onSaved }) => {
   const { isOwner, writableSection } = useAuth();
   const { branding } = useBranding();
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   const [section, setSection] = useState<Section>(member?.section || writableSection);
   const [memberCode, setMemberCode] = useState(

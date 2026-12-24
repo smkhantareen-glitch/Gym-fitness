@@ -22,7 +22,7 @@ const SectionBreakdownChart = lazy(() =>
 );
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort } from '@/lib/dateUtils';
+import { formatCurrency, formatDateShort, normalizeCurrencySymbol } from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import { fetchDashboardStats, type DashboardStats } from '@/services/dataService';
 
@@ -46,7 +46,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
   useEffect(() => {
     let mounted = true;

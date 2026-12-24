@@ -8,6 +8,7 @@ import {
   getMemberEffectiveStatus,
   getMonthDateBounds,
   isMemberCheckInBlocked,
+  normalizeCurrencySymbol,
   normalizePhone,
   todayISO,
   uuidv4,
@@ -1522,18 +1523,30 @@ export async function fetchBrandingSettings(): Promise<BrandingSettings> {
       .eq('id', 1)
       .maybeSingle();
     if (data) {
-      await db.branding.put(data as BrandingSettings);
-      return data as BrandingSettings;
+      const normalized: BrandingSettings = {
+        ...(data as BrandingSettings),
+        currency_symbol: normalizeCurrencySymbol((data as BrandingSettings).currency_symbol),
+      };
+      await db.branding.put(normalized);
+      return normalized;
     }
   }
   const local = await db.branding.get(1);
-  return local || DEFAULT_BRANDING;
+  if (!local) return DEFAULT_BRANDING;
+  const cleanCurrency = normalizeCurrencySymbol(local.currency_symbol);
+  if (cleanCurrency !== local.currency_symbol) {
+    const healed: BrandingSettings = { ...local, currency_symbol: cleanCurrency };
+    await db.branding.put(healed).catch(() => {});
+    return healed;
+  }
+  return local;
 }
 
 export async function saveBrandingSettings(settings: BrandingSettings): Promise<BrandingSettings> {
   const record: BrandingSettings = {
     ...settings,
     id: 1,
+    currency_symbol: normalizeCurrencySymbol(settings.currency_symbol),
     updated_at: new Date().toISOString(),
   };
   await db.branding.put(record);

@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { MessageCircle, Printer, X } from 'lucide-react';
 import { SecureImage } from '@/components/SecureImage';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort, formatTimeShort } from '@/lib/dateUtils';
+import {
+  formatCurrency,
+  formatDateShort,
+  formatTimeShort,
+  normalizeCurrencySymbol,
+} from '@/lib/dateUtils';
 import { buildReceiptWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import { SECTION_META, type ReceiptData } from '@/types/database';
 
@@ -17,7 +22,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
 
   if (!receipt) return null;
 
-  const cur = branding.currency_symbol || 'Rs.';
+  const cur = normalizeCurrencySymbol(branding.currency_symbol);
   const whatsappMessage = buildReceiptWhatsAppMessage(receipt, branding);
   const whatsappUrl = buildWhatsAppUrl(
     receipt.phone || '',

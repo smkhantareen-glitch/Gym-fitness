@@ -98,11 +98,14 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
     expect(normalizeCurrencySymbol('Rs. PKR')).toBe('Rs.');
     expect(normalizeCurrencySymbol('  PKR Rs. ')).toBe('Rs.');
     expect(normalizeCurrencySymbol('Rs PKR')).toBe('Rs.');
+    expect(normalizeCurrencySymbol('Rs. (PKR)')).toBe('Rs.');
+    expect(normalizeCurrencySymbol('PKR / Rs.')).toBe('Rs.');
     expect(normalizeCurrencySymbol('Rs.')).toBe('Rs.');
     expect(normalizeCurrencySymbol('PKR')).toBe('PKR');
     expect(normalizeCurrencySymbol('$')).toBe('$');
     expect(normalizeCurrencySymbol('')).toBe('Rs.');
 
+    expect(formatCurrency(7500, 'Rs. PKR')).toBe('Rs. 7,500');
     expect(formatCurrency(1000, 'Rs. PKR')).toBe('Rs. 1,000');
     expect(formatCurrency(1500, 'PKR')).toBe('PKR 1,500');
     expect(formatCurrency(25.5, '$')).toBe('$ 25.50');
