@@ -92,16 +92,16 @@ export const AttendanceScreen: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {/* Left: Fast Check-In Search & Member Cards */}
-      <div className="space-y-4 lg:col-span-8">
-        <div className="surface-card rounded-2xl p-4">
-          <div className="mb-2.5 flex items-center justify-between">
+    <div className="grid grid-cols-1 gap-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[460px] lg:grid-cols-12 lg:overflow-hidden">
+      {/* Left: Fast Check-In Search (Pinned) & Scrollable Member Cards */}
+      <div className="flex min-h-0 flex-col gap-4 lg:col-span-8">
+        <div className="surface-card shrink-0 rounded-2xl p-4">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
-              <Zap className="h-4 w-4 text-amber-500" />
+              <Zap className="h-4 w-4 shrink-0 text-amber-500" />
               Instant Front-Desk Check-In
             </span>
-            <span className="tnum rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="tnum shrink-0 whitespace-nowrap rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
               {searchMs}ms search
             </span>
           </div>
@@ -115,27 +115,28 @@ export const AttendanceScreen: React.FC = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type member code, name, or phone (Press Enter on single match)..."
+              placeholder="Search code, name, or phone (Enter to check in)"
               className="hairline-border w-full rounded-xl bg-zinc-50 py-3 pr-4 pl-11 text-sm font-medium text-zinc-900 transition focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5]"
             />
           </div>
         </div>
 
-        {/* Member Cards */}
-        {matches.length === 0 ? (
-          <div className="surface-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
-            <UserCheck className="mb-3 h-10 w-10 text-zinc-500 opacity-50" />
-            <div className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
-              {query.trim() ? 'No matching members found' : 'No members in this section yet'}
+        {/* Independently Scrollable Member Cards */}
+        <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
+          {matches.length === 0 ? (
+            <div className="surface-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
+              <UserCheck className="mb-3 h-10 w-10 text-zinc-500 opacity-50" />
+              <div className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+                {query.trim() ? 'No matching members found' : 'No members in this section yet'}
+              </div>
+              <p className="mt-1 max-w-sm text-xs text-zinc-500 dark:text-[#A1A1AA]">
+                {query.trim()
+                  ? 'Try searching by a different name, phone number, or member code.'
+                  : 'Add members from the Members tab to start marking fast daily check-ins.'}
+              </p>
             </div>
-            <p className="mt-1 max-w-sm text-xs text-zinc-500 dark:text-[#A1A1AA]">
-              {query.trim()
-                ? 'Try searching by a different name, phone number, or member code.'
-                : 'Add members from the Members tab to start marking fast daily check-ins.'}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          ) : (
+            <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2">
             {matches.map((m) => {
               const alreadyIn = checkedInTodaySet.has(m.id);
               const justDone = justMarkedId === m.id;
@@ -216,15 +217,17 @@ export const AttendanceScreen: React.FC = () => {
 
                   <div className="mt-3 flex items-center justify-between gap-2 pt-1">
                     {blocked ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-500">
-                        <Ban className="h-3.5 w-3.5" /> Check-in disabled
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-rose-500">
+                        <Ban className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Check-in disabled</span>
                       </span>
                     ) : alreadyIn ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-500">
-                        <CheckCircle2 className="h-4 w-4" /> Checked in today
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-emerald-500">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span className="truncate">Checked in today</span>
                       </span>
                     ) : (
-                      <span className="text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                      <span className="min-w-0 truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
                         Ready for check-in
                       </span>
                     )}
@@ -233,7 +236,7 @@ export const AttendanceScreen: React.FC = () => {
                       type="button"
                       disabled={blocked}
                       onClick={() => void handleMarkPresent(m)}
-                      className={`relative z-10 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold tracking-tight ${
+                      className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold tracking-tight ${
                         blocked
                           ? 'cursor-not-allowed border border-rose-500/30 bg-rose-500/10 text-rose-500 opacity-75'
                           : justDone
@@ -245,17 +248,17 @@ export const AttendanceScreen: React.FC = () => {
                     >
                       {blocked ? (
                         <>
-                          <Ban className="h-4 w-4" />
+                          <Ban className="h-4 w-4 shrink-0" />
                           Blocked
                         </>
                       ) : justDone ? (
                         <>
-                          <Check className="motion-check-spring h-4 w-4 stroke-[3]" />
+                          <Check className="motion-check-spring h-4 w-4 shrink-0 stroke-[3]" />
                           Marked Present!
                         </>
                       ) : (
                         <>
-                          <UserCheck className="h-4 w-4" />
+                          <UserCheck className="h-4 w-4 shrink-0" />
                           {alreadyIn ? 'Mark Again' : 'Mark Present'}
                         </>
                       )}
@@ -264,25 +267,26 @@ export const AttendanceScreen: React.FC = () => {
                 </div>
               );
             })}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Right: Today's Live Attendance Feed */}
-      <div className="surface-card rounded-2xl lg:col-span-4">
-        <div className="hairline-b flex items-center justify-between px-4 py-3.5">
-          <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-emerald-500" />
-            <h3 className="tnum text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+      {/* Right: Today's Live Attendance Feed (Pinned Header + Independent Scroll) */}
+      <div className="surface-card flex min-h-0 flex-col overflow-hidden rounded-2xl lg:col-span-4">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-2 px-4 py-3.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Clock className="h-4 w-4 shrink-0 text-emerald-500" />
+            <h3 className="tnum whitespace-nowrap text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               Today&apos;s Check-Ins ({todayLogs.length})
             </h3>
           </div>
-          <span className="tnum text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+          <span className="tnum shrink-0 whitespace-nowrap text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
             {formatDateShort(todayISO())}
           </span>
         </div>
 
-        <div className="max-h-[640px] divide-y divide-zinc-100 overflow-y-auto dark:divide-white/[0.06]">
+        <div className="max-h-[520px] min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto dark:divide-white/[0.06] lg:max-h-none">
           {todayLogs.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
               <Clock className="mb-2 h-8 w-8 text-zinc-500 opacity-50" />
