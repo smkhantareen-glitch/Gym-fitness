@@ -1,11 +1,13 @@
 import { db, DEFAULT_BRANDING } from '@/db/dexie';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { deleteMemberPhotos, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   addDaysISO,
+  computeRestoredMemberStatus,
   computeUnfreezeExtension,
   generateReceiptNo,
   getMemberEffectiveStatus,
   getMonthDateBounds,
+  isMemberCheckInBlocked,
   normalizePhone,
   todayISO,
   uuidv4,
@@ -19,6 +21,7 @@ import type {
   FreezeLog,
   Locker,
   Member,
+  MemberStatus,
   MemberStatusFilter,
   Payment,
   PaymentMethod,
@@ -111,10 +114,17 @@ export async function fetchMembersPage({
       query = query.eq('section', section);
     }
 
-    if (status === 'frozen') {
+    if (status === 'all') {
+      // Hide archived members from the active directory list by default
+      query = query.neq('status', 'archived');
+    } else if (status === 'frozen') {
       query = query.eq('status', 'frozen');
+    } else if (status === 'suspended') {
+      query = query.eq('status', 'suspended');
+    } else if (status === 'archived') {
+      query = query.eq('status', 'archived');
     } else if (status === 'expired') {
-      query = query.or(`status.eq.expired,and(status.neq.frozen,end_date.lt.${today})`);
+      query = query.or(`status.eq.expired,and(status.eq.active,end_date.lt.${today})`);
     } else if (status === 'due_soon') {
       query = query.eq('status', 'active').gte('end_date', today).lte('end_date', soonDate);
     } else if (status === 'active') {
@@ -151,13 +161,13 @@ export async function fetchMembersPage({
   const lower = q.toLowerCase();
   const filtered = all
     .filter((m) => {
-      if (status !== 'all') {
-        const eff = getMemberEffectiveStatus(m, today);
-        if (status === 'active') {
-          if (eff !== 'active' && eff !== 'due_soon') return false;
-        } else if (eff !== status) {
-          return false;
-        }
+      const eff = getMemberEffectiveStatus(m, today);
+      if (status === 'all') {
+        if (eff === 'archived') return false;
+      } else if (status === 'active') {
+        if (eff !== 'active' && eff !== 'due_soon') return false;
+      } else if (eff !== status) {
+        return false;
       }
       if (!lower) return true;
       return (
@@ -209,10 +219,276 @@ export async function saveMember(
   return member;
 }
 
-export async function deleteMember(memberId: string): Promise<void> {
+async function persistMemberStatusChange(updated: Member): Promise<Member> {
+  await db.members.put(updated);
+
+  if (canUseRemote() && supabase) {
+    const { error } = await supabase.from('members').upsert(updated, {
+      onConflict: 'client_sync_id',
+    });
+    if (error) {
+      await enqueueSyncAction('member', updated.client_sync_id, updated as unknown as Record<string, unknown>);
+    }
+  } else if (isSupabaseConfigured) {
+    await enqueueSyncAction('member', updated.client_sync_id, updated as unknown as Record<string, unknown>);
+  }
+
+  return updated;
+}
+
+/**
+ * Soft-kicks / suspends a member (available to owner & section staff).
+ * Blocks Check-In Desk while preserving all payments, POS sales, and attendance history.
+ */
+export async function suspendMember(member: Member, reason?: string): Promise<Member> {
+  const cleanReason = reason?.trim();
+  const existingNotes = member.notes?.trim() || '';
+  const suspensionTag = cleanReason ? `[Suspended ${todayISO()}: ${cleanReason}]` : '';
+  const mergedNotes = suspensionTag
+    ? existingNotes
+      ? `${existingNotes}\n${suspensionTag}`
+      : suspensionTag
+    : member.notes || null;
+
+  const updated: Member = {
+    ...member,
+    status: 'suspended',
+    frozen_at: null,
+    freeze_reason: cleanReason || member.freeze_reason || null,
+    notes: mergedNotes,
+    updated_at: new Date().toISOString(),
+  };
+
+  return persistMemberStatusChange(updated);
+}
+
+/**
+ * Archives a left member so they are hidden from the active roster without deleting
+ * any payment, POS, or attendance accounting records.
+ */
+export async function archiveMember(member: Member): Promise<Member> {
+  const updated: Member = {
+    ...member,
+    status: 'archived',
+    frozen_at: null,
+    updated_at: new Date().toISOString(),
+  };
+
+  return persistMemberStatusChange(updated);
+}
+
+/**
+ * Archives multiple members in batch (safe alternative to bulk delete).
+ */
+export async function archiveMembersBulk(members: Member[]): Promise<Member[]> {
+  const results: Member[] = [];
+  for (const m of members) {
+    results.push(await archiveMember(m));
+  }
+  return results;
+}
+
+/**
+ * Restores / reactivates a suspended or archived member back to 'active' or 'expired'
+ * based on their current end_date.
+ */
+export async function restoreMember(member: Member): Promise<Member> {
+  const restoredStatus = computeRestoredMemberStatus(member, todayISO());
+  const updated: Member = {
+    ...member,
+    status: restoredStatus,
+    frozen_at: null,
+    freeze_reason: null,
+    updated_at: new Date().toISOString(),
+  };
+
+  return persistMemberStatusChange(updated);
+}
+
+export interface MemberRelatedRecordsSummary {
+  paymentCount: number;
+  posSaleCount: number;
+  attendanceCount: number;
+  assignedLockerCount: number;
+}
+
+/**
+ * Counts related accounting & operational records for one or more members
+ * so the Owner sees an accurate warning before permanently deleting.
+ */
+export async function getMemberRelatedRecordsSummary(
+  memberIds: string[]
+): Promise<MemberRelatedRecordsSummary> {
+  const uniqueIds = Array.from(new Set(memberIds.filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    return { paymentCount: 0, posSaleCount: 0, attendanceCount: 0, assignedLockerCount: 0 };
+  }
+
+  if (canUseRemote() && supabase) {
+    let paymentCount = 0;
+    let posSaleCount = 0;
+    let attendanceCount = 0;
+    let assignedLockerCount = 0;
+    let remoteFailed = false;
+
+    for (let i = 0; i < uniqueIds.length; i += 100) {
+      const chunk = uniqueIds.slice(i, i + 100);
+      const [pRes, posRes, attRes, lckRes] = await Promise.all([
+        supabase.from('payments').select('id', { count: 'exact', head: true }).in('member_id', chunk),
+        supabase.from('pos_sales').select('id', { count: 'exact', head: true }).in('member_id', chunk),
+        supabase.from('attendance').select('id', { count: 'exact', head: true }).in('member_id', chunk),
+        supabase
+          .from('lockers')
+          .select('id', { count: 'exact', head: true })
+          .in('member_id', chunk)
+          .eq('status', 'assigned'),
+      ]);
+
+      if (pRes.error || posRes.error || attRes.error || lckRes.error) {
+        remoteFailed = true;
+        break;
+      }
+      paymentCount += pRes.count ?? 0;
+      posSaleCount += posRes.count ?? 0;
+      attendanceCount += attRes.count ?? 0;
+      assignedLockerCount += lckRes.count ?? 0;
+    }
+
+    if (!remoteFailed) {
+      return { paymentCount, posSaleCount, attendanceCount, assignedLockerCount };
+    }
+  }
+
+  const idSet = new Set(uniqueIds);
+  const [payments, sales, attendance, lockers] = await Promise.all([
+    db.payments.filter((p) => idSet.has(p.member_id)).count(),
+    db.posSales.filter((s) => Boolean(s.member_id && idSet.has(s.member_id))).count(),
+    db.attendance.filter((a) => idSet.has(a.member_id)).count(),
+    db.lockers.filter((l) => Boolean(l.member_id && idSet.has(l.member_id) && l.status === 'assigned')).count(),
+  ]);
+
+  return {
+    paymentCount: payments,
+    posSaleCount: sales,
+    attendanceCount: attendance,
+    assignedLockerCount: lockers,
+  };
+}
+
+/**
+ * Permanently deletes one or more members (OWNER ONLY).
+ * Enforces owner check client-side and relies on Supabase RLS `members_owner_delete`
+ * server-side, removes private photos from `member-photos`, and cleans local Dexie cache
+ * (including stale queued sync items, cascaded records, and released lockers).
+ */
+export async function permanentlyDeleteMembers(
+  members: Member[],
+  options: { isOwner: boolean }
+): Promise<{ deletedCount: number; photosRemoved: number; photoCleanupFailed: boolean }> {
+  if (!options.isOwner) {
+    throw new Error('Permission denied: Only the Owner can permanently delete members.');
+  }
+  if (members.length === 0) {
+    return { deletedCount: 0, photosRemoved: 0, photoCleanupFailed: false };
+  }
+
+  const ids = Array.from(new Set(members.map((m) => m.id)));
+  const idSet = new Set(ids);
+
+  if (isSupabaseConfigured) {
+    if (!supabase || !navigator.onLine) {
+      throw new Error(
+        'Permanent deletion requires an active internet connection so Supabase RLS and private photo cleanup can be verified.'
+      );
+    }
+
+    let remoteDeleted = 0;
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      const { data, error } = await supabase
+        .from('members')
+        .delete()
+        .in('id', chunk)
+        .select('id');
+      if (error) {
+        throw new Error(error.message || 'Failed to delete member(s) in Supabase.');
+      }
+      remoteDeleted += data?.length ?? 0;
+    }
+
+    if (remoteDeleted === 0) {
+      throw new Error(
+        'No member rows were deleted. Verify your Owner permissions and that the latest Supabase migration (004_safe_member_removal.sql) is applied.'
+      );
+    }
+  }
+
+  // Clean up private photos from `member-photos` bucket (non-fatal if storage object already missing)
+  const photoCleanup = await deleteMemberPhotos(members.map((m) => m.photo_url));
+
+  // Atomically clean local Dexie cache so offline lists stay synced and never resurrect deleted rows
+  await db.transaction(
+    'rw',
+    [db.members, db.payments, db.attendance, db.freezeLogs, db.posSales, db.lockers, db.syncQueue],
+    async () => {
+      await db.members.bulkDelete(ids);
+
+      const [payKeys, attKeys, freezeKeys, posRows, lockerRows, queueRows] = await Promise.all([
+        db.payments.filter((p) => idSet.has(p.member_id)).primaryKeys(),
+        db.attendance.filter((a) => idSet.has(a.member_id)).primaryKeys(),
+        db.freezeLogs.filter((f) => idSet.has(f.member_id)).primaryKeys(),
+        db.posSales.filter((s) => Boolean(s.member_id && idSet.has(s.member_id))).toArray(),
+        db.lockers.filter((l) => Boolean(l.member_id && idSet.has(l.member_id))).toArray(),
+        db.syncQueue
+          .filter((item) => {
+            const pid = String(item.payload.member_id || item.payload.id || '');
+            return idSet.has(pid);
+          })
+          .primaryKeys(),
+      ]);
+
+      if (payKeys.length > 0) await db.payments.bulkDelete(payKeys);
+      if (attKeys.length > 0) await db.attendance.bulkDelete(attKeys);
+      if (freezeKeys.length > 0) await db.freezeLogs.bulkDelete(freezeKeys);
+      if (queueRows.length > 0) await db.syncQueue.bulkDelete(queueRows);
+
+      for (const sale of posRows) {
+        await db.posSales.update(sale.id, { member_id: null });
+      }
+      for (const locker of lockerRows) {
+        await db.lockers.update(locker.id, {
+          status: locker.status === 'assigned' ? 'available' : locker.status,
+          member_id: null,
+          member_name: null,
+          member_code: null,
+          assigned_at: null,
+          expires_at: null,
+          updated_at: new Date().toISOString(),
+        });
+      }
+    }
+  );
+
+  return {
+    deletedCount: ids.length,
+    photosRemoved: photoCleanup.removed.length,
+    photoCleanupFailed: photoCleanup.failed,
+  };
+}
+
+export async function deleteMember(memberId: string, isOwner = false): Promise<void> {
+  const existing = await db.members.get(memberId);
+  if (existing) {
+    await permanentlyDeleteMembers([existing], { isOwner });
+    return;
+  }
+  if (!isOwner) {
+    throw new Error('Permission denied: Only the Owner can permanently delete members.');
+  }
   await db.members.delete(memberId);
   if (canUseRemote() && supabase) {
-    await supabase.from('members').delete().eq('id', memberId);
+    const { error } = await supabase.from('members').delete().eq('id', memberId);
+    if (error) throw error;
   }
 }
 
@@ -487,7 +763,9 @@ export async function collectMemberPayment(
     const baseDate = member.end_date >= today && member.status === 'active' ? member.end_date : today;
     newStart = member.end_date >= today && member.status === 'active' ? member.start_date : today;
     newEnd = addDaysISO(baseDate, plan.duration_days);
-    newStatus = 'active';
+    // Preserve suspension/archive state until explicitly restored
+    newStatus =
+      member.status === 'suspended' || member.status === 'archived' ? member.status : 'active';
   }
 
   const updatedMember: Member = {
@@ -609,7 +887,8 @@ export async function fetchRecentPayments(section: SectionFilter, limit = 100): 
 export async function searchMembersFastLocal(
   section: SectionFilter,
   query: string,
-  limit = 40
+  limit = 40,
+  options?: { excludeArchivedWhenEmpty?: boolean; excludeStatuses?: MemberStatus[] }
 ): Promise<Member[]> {
   const q = query.trim().toLowerCase();
   let all =
@@ -622,12 +901,19 @@ export async function searchMembersFastLocal(
     all = await fetchLiveMembersForStats(section, true);
   }
 
+  const excluded = options?.excludeStatuses ? new Set(options.excludeStatuses) : null;
+  const filteredPool = all.filter((m) => {
+    if (excluded && excluded.has(m.status)) return false;
+    if (!q && options?.excludeArchivedWhenEmpty && m.status === 'archived') return false;
+    return true;
+  });
+
   if (!q) {
-    return all.slice(0, limit);
+    return filteredPool.slice(0, limit);
   }
 
   const results: Member[] = [];
-  for (const m of all) {
+  for (const m of filteredPool) {
     if (
       m.member_code.toLowerCase().includes(q) ||
       m.full_name.toLowerCase().includes(q) ||
@@ -644,6 +930,13 @@ export async function markMemberAttendance(
   member: Member,
   markedBy?: string
 ): Promise<AttendanceRecord> {
+  if (isMemberCheckInBlocked(member)) {
+    throw new Error(
+      member.status === 'suspended'
+        ? 'Check-in blocked: This member is currently suspended.'
+        : 'Check-in blocked: This member is archived. Restore them first.'
+    );
+  }
   const today = todayISO();
   const syncId = uuidv4();
   const effStatus = getMemberEffectiveStatus(member, today);
@@ -1263,6 +1556,7 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
     fetchLockers(section),
   ]);
 
+  let totalActiveRoster = 0;
   let activeMembers = 0;
   let dueSoonMembers = 0;
   let frozenMembers = 0;
@@ -1277,8 +1571,12 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
   };
 
   for (const m of members) {
-    if (secCounts[m.section]) secCounts[m.section].members++;
     const eff = getMemberEffectiveStatus(m, today);
+    // Archived members are hidden from active roster counts & alerts while accounting revenue stays intact
+    if (eff === 'archived') continue;
+
+    totalActiveRoster++;
+    if (secCounts[m.section]) secCounts[m.section].members++;
     if (eff === 'active') activeMembers++;
     else if (eff === 'due_soon') {
       activeMembers++;
@@ -1287,7 +1585,7 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
     else if (eff === 'expired') expiredMembers++;
 
     totalDueAmount += Number(m.due_amount || 0);
-    if (m.due_amount > 0 || eff === 'due_soon' || eff === 'expired') {
+    if (eff !== 'suspended' && (m.due_amount > 0 || eff === 'due_soon' || eff === 'expired')) {
       dueAlertMembers.push(m);
     }
   }
@@ -1335,7 +1633,7 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
   ];
 
   return {
-    totalMembers: members.length,
+    totalMembers: totalActiveRoster,
     activeMembers,
     dueSoonMembers,
     frozenMembers,

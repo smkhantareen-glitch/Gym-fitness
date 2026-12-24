@@ -49,17 +49,53 @@ export function getMonthDateBounds(yearMonth: string): { start: string; end: str
 }
 
 /**
- * Computes effective display status for a member including 'due_soon' (expiring in <= 7 days).
+ * Computes effective display status for a member including 'due_soon' (expiring in <= 7 days),
+ * while preserving explicit 'suspended', 'archived', and 'frozen' lifecycle states.
  */
 export function getMemberEffectiveStatus(
   member: Pick<Member, 'status' | 'end_date'>,
   today = todayISO()
 ): Exclude<MemberStatusFilter, 'all'> {
+  if (member.status === 'suspended') return 'suspended';
+  if (member.status === 'archived') return 'archived';
   if (member.status === 'frozen') return 'frozen';
   const daysLeft = diffDaysISO(today, member.end_date);
   if (member.status === 'expired' || daysLeft < 0) return 'expired';
   if (daysLeft <= 7) return 'due_soon';
   return 'active';
+}
+
+/**
+ * Suspended and archived members are strictly blocked from Check-In Desk entry.
+ */
+export function isMemberCheckInBlocked(member: Pick<Member, 'status'>): boolean {
+  return member.status === 'suspended' || member.status === 'archived';
+}
+
+/**
+ * Computes the restored status when reactivating a suspended or archived member.
+ */
+export function computeRestoredMemberStatus(
+  member: Pick<Member, 'end_date'>,
+  today = todayISO()
+): 'active' | 'expired' {
+  return member.end_date >= today ? 'active' : 'expired';
+}
+
+/**
+ * Validates the strong confirmation text required before permanent deletion.
+ * For single-member deletion, either the member's code or "DELETE" matches.
+ * For bulk deletion (no memberCode provided), "DELETE" is required.
+ */
+export function isPermanentDeleteConfirmed(
+  typedValue: string,
+  memberCode?: string | null
+): boolean {
+  const normalized = typedValue.trim().toUpperCase();
+  if (!normalized) return false;
+  if (normalized === 'DELETE') return true;
+  if (memberCode && normalized === memberCode.trim().toUpperCase()) return true;
+  return false;
 }
 
 export function computeUnfreezeExtension(

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Ban,
   Check,
   CheckCircle2,
   Clock,
@@ -14,7 +15,13 @@ import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort, formatTimeShort, todayISO } from '@/lib/dateUtils';
+import {
+  formatCurrency,
+  formatDateShort,
+  formatTimeShort,
+  isMemberCheckInBlocked,
+  todayISO,
+} from '@/lib/dateUtils';
 import {
   fetchTodayAttendance,
   markMemberAttendance,
@@ -47,7 +54,9 @@ export const AttendanceScreen: React.FC = () => {
   useEffect(() => {
     let active = true;
     const t0 = performance.now();
-    void searchMembersFastLocal(activeSection, query, 30).then((res) => {
+    void searchMembersFastLocal(activeSection, query, 30, {
+      excludeArchivedWhenEmpty: true,
+    }).then((res) => {
       if (active) {
         setMatches(res);
         setSearchMs(Math.max(1, Math.round(performance.now() - t0)));
@@ -64,6 +73,7 @@ export const AttendanceScreen: React.FC = () => {
   );
 
   const handleMarkPresent = async (member: Member) => {
+    if (isMemberCheckInBlocked(member)) return;
     const rec = await markMemberAttendance(member, profile?.id);
     setTodayLogs((prev) => [rec, ...prev]);
     setJustMarkedId(member.id);
@@ -74,6 +84,7 @@ export const AttendanceScreen: React.FC = () => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && matches.length === 1) {
       e.preventDefault();
+      if (isMemberCheckInBlocked(matches[0])) return;
       void handleMarkPresent(matches[0]);
       setQuery('');
     }
@@ -128,16 +139,20 @@ export const AttendanceScreen: React.FC = () => {
               const alreadyIn = checkedInTodaySet.has(m.id);
               const justDone = justMarkedId === m.id;
               const hasDue = m.due_amount > 0;
+              const blocked = isMemberCheckInBlocked(m);
+              const isSuspended = m.status === 'suspended';
 
               return (
                 <div
                   key={m.id}
                   className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 dark:bg-[#111114] ${
-                    justDone
-                      ? 'border-emerald-500/70'
-                      : hasDue
-                        ? 'border-red-500/35 hover:border-red-500/55'
-                        : 'border-zinc-200/80 hover:border-amber-500/35 dark:border-white/[0.07] dark:hover:bg-[#18181B]'
+                    blocked
+                      ? 'border-rose-500/45 bg-rose-500/[0.03] dark:bg-rose-950/15'
+                      : justDone
+                        ? 'border-emerald-500/70'
+                        : hasDue
+                          ? 'border-red-500/35 hover:border-red-500/55'
+                          : 'border-zinc-200/80 hover:border-amber-500/35 dark:border-white/[0.07] dark:hover:bg-[#18181B]'
                   }`}
                 >
                   {/* Brief soft emerald GPU highlight overlay on Mark Present */}
@@ -178,6 +193,18 @@ export const AttendanceScreen: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Suspended / Archived Check-In Block Banner */}
+                  {blocked && (
+                    <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/12 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300">
+                      <Ban className="h-4 w-4 shrink-0" />
+                      <span>
+                        {isSuspended
+                          ? `Access Blocked — Member Suspended${m.freeze_reason ? ` (${m.freeze_reason})` : ''}`
+                          : 'Access Blocked — Member Archived (Restore in Members)'}
+                      </span>
+                    </div>
+                  )}
+
                   {/* Due Amount Warning Banner */}
                   {hasDue && (
                     <div className="tnum mt-3 flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/12 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400">
@@ -187,7 +214,11 @@ export const AttendanceScreen: React.FC = () => {
                   )}
 
                   <div className="mt-3 flex items-center justify-between gap-2 pt-1">
-                    {alreadyIn ? (
+                    {blocked ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-500">
+                        <Ban className="h-3.5 w-3.5" /> Check-in disabled
+                      </span>
+                    ) : alreadyIn ? (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-500">
                         <CheckCircle2 className="h-4 w-4" /> Checked in today
                       </span>
@@ -199,16 +230,24 @@ export const AttendanceScreen: React.FC = () => {
 
                     <button
                       type="button"
+                      disabled={blocked}
                       onClick={() => void handleMarkPresent(m)}
                       className={`relative z-10 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold tracking-tight ${
-                        justDone
-                          ? 'bg-emerald-500 text-[#09090B] shadow-md shadow-emerald-500/25'
-                          : alreadyIn
-                            ? 'surface-elevated text-zinc-700 hover:brightness-110 dark:text-[#F4F4F5]'
-                            : 'btn-brand shadow-xs'
+                        blocked
+                          ? 'cursor-not-allowed border border-rose-500/30 bg-rose-500/10 text-rose-500 opacity-75'
+                          : justDone
+                            ? 'bg-emerald-500 text-[#09090B] shadow-md shadow-emerald-500/25'
+                            : alreadyIn
+                              ? 'surface-elevated text-zinc-700 hover:brightness-110 dark:text-[#F4F4F5]'
+                              : 'btn-brand shadow-xs'
                       }`}
                     >
-                      {justDone ? (
+                      {blocked ? (
+                        <>
+                          <Ban className="h-4 w-4" />
+                          Blocked
+                        </>
+                      ) : justDone ? (
                         <>
                           <Check className="motion-check-spring h-4 w-4 stroke-[3]" />
                           Marked Present!

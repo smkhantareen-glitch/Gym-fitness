@@ -13,6 +13,8 @@ export const MemberStatusBadge: React.FC<{
     due_soon: 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/25',
     frozen: 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/25',
     expired: 'bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/25',
+    suspended: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/35',
+    archived: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/30',
   }[eff];
 
   const label = {
@@ -20,6 +22,8 @@ export const MemberStatusBadge: React.FC<{
     due_soon: 'Due Soon',
     frozen: 'Frozen',
     expired: 'Expired',
+    suspended: 'Suspended',
+    archived: 'Archived',
   }[eff];
 
   return (

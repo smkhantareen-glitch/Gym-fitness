@@ -158,3 +158,46 @@ export async function uploadMemberPhoto(
 
   return filePath;
 }
+
+const MEMBER_PHOTO_SECTION_PREFIX = /^(gym|boxing|karate)\//i;
+
+/**
+ * Removes private member photos from the `member-photos` bucket when the Owner
+ * permanently deletes member records. Strictly limits deletion to section folders
+ * (`gym/`, `boxing/`, `karate/`) so branding assets can never be removed.
+ */
+export async function deleteMemberPhotos(
+  storedUrls: Array<string | null | undefined>
+): Promise<{ removed: string[]; failed: boolean }> {
+  const uniquePaths = Array.from(
+    new Set(
+      storedUrls
+        .map((url) => extractMemberPhotoPath(url))
+        .filter((p): p is string => Boolean(p && MEMBER_PHOTO_SECTION_PREFIX.test(p)))
+    )
+  );
+
+  for (const path of uniquePaths) {
+    signedPhotoCache.delete(path);
+  }
+
+  if (uniquePaths.length === 0 || !supabase || !navigator.onLine) {
+    return { removed: [], failed: false };
+  }
+
+  const removed: string[] = [];
+  let failed = false;
+
+  for (let i = 0; i < uniquePaths.length; i += 100) {
+    const chunk = uniquePaths.slice(i, i + 100);
+    const { error } = await supabase.storage.from(MEMBER_PHOTOS_BUCKET).remove(chunk);
+    if (error) {
+      console.warn('Failed to remove one or more member photos from storage:', error.message);
+      failed = true;
+    } else {
+      removed.push(...chunk);
+    }
+  }
+
+  return { removed, failed };
+}

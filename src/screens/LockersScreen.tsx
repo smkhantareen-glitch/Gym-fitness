@@ -52,7 +52,9 @@ export const LockersScreen: React.FC = () => {
 
   useEffect(() => {
     if (!selected) return;
-    void searchMembersFastLocal(selected.section, memberSearch, 8).then(setMemberResults);
+    void searchMembersFastLocal(selected.section, memberSearch, 8, {
+      excludeStatuses: ['archived', 'suspended'],
+    }).then(setMemberResults);
   }, [selected, memberSearch]);
 
   const openEditor = (l: Locker) => {

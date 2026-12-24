@@ -1,16 +1,23 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Archive,
+  ArchiveRestore,
+  Ban,
   Banknote,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Edit3,
   FileSpreadsheet,
   MessageCircle,
   Plus,
+  RotateCcw,
   Search,
   Snowflake,
+  Trash2,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import { MemberStatusBadge, SectionBadge } from '@/components/StatusBadge';
 import { SecureImage } from '@/components/SecureImage';
@@ -18,7 +25,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import { formatCurrency, formatDateShort } from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
-import { fetchMembersPage } from '@/services/dataService';
+import {
+  archiveMember,
+  archiveMembersBulk,
+  fetchMembersPage,
+  restoreMember,
+} from '@/services/dataService';
 import type { Member, MemberStatusFilter, ReceiptData } from '@/types/database';
 
 const BulkImportModal = lazy(() =>
@@ -33,6 +45,14 @@ const CollectFeeModal = lazy(() =>
 const FreezeMemberModal = lazy(() =>
   import('@/components/FeeAndFreezeModals').then((m) => ({ default: m.FreezeMemberModal }))
 );
+const SuspendMemberModal = lazy(() =>
+  import('@/components/MemberRemovalModals').then((m) => ({ default: m.SuspendMemberModal }))
+);
+const PermanentDeleteMemberModal = lazy(() =>
+  import('@/components/MemberRemovalModals').then((m) => ({
+    default: m.PermanentDeleteMemberModal,
+  }))
+);
 const ThermalReceiptModal = lazy(() =>
   import('@/components/ThermalReceiptModal').then((m) => ({ default: m.ThermalReceiptModal }))
 );
@@ -40,7 +60,7 @@ const ThermalReceiptModal = lazy(() =>
 const PAGE_SIZE = 50;
 
 export const MembersScreen: React.FC = () => {
-  const { activeSection } = useAuth();
+  const { activeSection, isOwner } = useAuth();
   const { branding, accentColor, accentFg } = useBranding();
   const cur = branding.currency_symbol || 'Rs.';
 
@@ -53,13 +73,31 @@ export const MembersScreen: React.FC = () => {
   const [totalCount, setTotalCount] = useState(0);
   const [querySource, setQuerySource] = useState<'supabase' | 'dexie'>('dexie');
   const [loading, setLoading] = useState(true);
+  const [busyRowId, setBusyRowId] = useState<string | null>(null);
+  const [bulkArchiving, setBulkArchiving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Owner-only bulk selection state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Modals
   const [editingMember, setEditingMember] = useState<Member | null | undefined>(undefined);
   const [importOpen, setImportOpen] = useState(false);
   const [feeMember, setFeeMember] = useState<Member | null>(null);
   const [freezeTarget, setFreezeTarget] = useState<Member | null>(null);
+  const [suspendTarget, setSuspendTarget] = useState<Member | null>(null);
+  const [deleteTargets, setDeleteTargets] = useState<Member[] | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+
+  const showNotice = useCallback((msg: string) => {
+    setNotice(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -72,6 +110,10 @@ export const MembersScreen: React.FC = () => {
   useEffect(() => {
     setPage(1);
   }, [activeSection, statusFilter]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [activeSection, statusFilter, debouncedSearch, page, isOwner]);
 
   const loadPage = useCallback(async () => {
     setLoading(true);
@@ -95,9 +137,82 @@ export const MembersScreen: React.FC = () => {
     void loadPage();
   }, [loadPage]);
 
+  const selectedMembers = useMemo(
+    () => (isOwner ? rows.filter((r) => selectedIds.has(r.id)) : []),
+    [isOwner, rows, selectedIds]
+  );
+
+  const allVisibleSelected = isOwner && rows.length > 0 && selectedMembers.length === rows.length;
+
+  const toggleSelectAll = () => {
+    if (!isOwner) return;
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(rows.map((r) => r.id)));
+    }
+  };
+
+  const toggleSelectRow = (id: string) => {
+    if (!isOwner) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleArchive = async (m: Member) => {
+    setBusyRowId(m.id);
+    try {
+      await archiveMember(m);
+      showNotice(
+        `${m.full_name} (${m.member_code}) archived — hidden from active list with accounting history preserved.`
+      );
+      await loadPage();
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const handleRestore = async (m: Member) => {
+    setBusyRowId(m.id);
+    try {
+      const restored = await restoreMember(m);
+      showNotice(
+        `${restored.full_name} (${restored.member_code}) restored as ${restored.status === 'active' ? 'Active' : 'Expired'}.`
+      );
+      await loadPage();
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const handleBulkArchive = async () => {
+    if (!isOwner || selectedMembers.length === 0) return;
+    setBulkArchiving(true);
+    try {
+      const targets = selectedMembers.filter((m) => m.status !== 'archived');
+      if (targets.length === 0) {
+        setSelectedIds(new Set());
+        return;
+      }
+      await archiveMembersBulk(targets);
+      setSelectedIds(new Set());
+      showNotice(
+        `Archived ${targets.length} selected member${targets.length === 1 ? '' : 's'} without deleting accounting history.`
+      );
+      await loadPage();
+    } finally {
+      setBulkArchiving(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const startIndex = totalCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(page * PAGE_SIZE, totalCount);
+  const colSpan = isOwner ? 6 : 5;
 
   return (
     <div className="space-y-4">
@@ -140,11 +255,13 @@ export const MembersScreen: React.FC = () => {
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                ['all', 'All Members'],
+                ['all', 'All Active'],
                 ['active', 'Active'],
                 ['due_soon', 'Due Soon (≤7d)'],
                 ['frozen', 'Frozen'],
                 ['expired', 'Expired'],
+                ['suspended', 'Suspended'],
+                ['archived', 'Archived'],
               ] as Array<[MemberStatusFilter, string]>
             ).map(([key, label]) => {
               const active = statusFilter === key;
@@ -176,12 +293,83 @@ export const MembersScreen: React.FC = () => {
         </div>
       </div>
 
+      {/* Action Confirmation Notice */}
+      {notice && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {notice}
+          </span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="rounded p-0.5 hover:bg-emerald-500/20"
+            aria-label="Dismiss notification"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Owner-Only Bulk Selection Action Bar */}
+      {isOwner && selectedMembers.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/[0.07] px-4 py-3 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-[#F4F4F5]">
+            <span className="tnum inline-flex h-6 min-w-6 items-center justify-center rounded-lg bg-red-500/20 px-2 font-mono text-xs font-bold text-red-600 dark:text-red-300">
+              {selectedMembers.length}
+            </span>
+            <span>
+              member{selectedMembers.length === 1 ? '' : 's'} selected (Owner Bulk Cleanup)
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {statusFilter !== 'archived' && (
+              <button
+                type="button"
+                disabled={bulkArchiving}
+                onClick={() => void handleBulkArchive()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-400/30 bg-zinc-500/10 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-500/20 disabled:opacity-50 dark:text-zinc-200"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                {bulkArchiving ? 'Archiving...' : 'Archive Selected'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setDeleteTargets(selectedMembers)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-red-500"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Selected ({selectedMembers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="surface-elevated rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <div className="surface-card overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-xs">
+          <table className="w-full min-w-[920px] text-left text-xs">
             <thead className="hairline-b bg-zinc-50 text-[11px] uppercase tracking-wider text-zinc-500 dark:bg-[#18181B]/70 dark:text-[#A1A1AA]">
               <tr>
+                {isOwner && (
+                  <th className="w-10 px-3 py-3 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAll}
+                      aria-label="Select all members on this page"
+                      className="h-4 w-4 cursor-pointer rounded border-zinc-400 accent-amber-500"
+                    />
+                  </th>
+                )}
                 <th className="px-4 py-3 font-semibold">Member</th>
                 <th className="px-4 py-3 font-semibold">Section &amp; Plan</th>
                 <th className="px-4 py-3 font-semibold">Status &amp; Validity</th>
@@ -193,29 +381,39 @@ export const MembersScreen: React.FC = () => {
               {loading ? (
                 [1, 2, 3, 4].map((n) => (
                   <tr key={n}>
-                    <td colSpan={5} className="px-4 py-3">
+                    <td colSpan={colSpan} className="px-4 py-3">
                       <div className="shimmer-card h-11 rounded-xl" />
                     </td>
                   </tr>
                 ))
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center">
+                  <td colSpan={colSpan} className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Users className="h-8 w-8 text-zinc-500 opacity-50" />
                       <div className="text-xs font-bold text-zinc-800 dark:text-[#F4F4F5]">
-                        No members match your current filter
+                        {statusFilter === 'archived'
+                          ? 'No archived members'
+                          : statusFilter === 'suspended'
+                            ? 'No suspended members'
+                            : 'No members match your current filter'}
                       </div>
                       <p className="max-w-sm text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-                        Register a new member with photo capture or import an Excel/CSV roster.
+                        {statusFilter === 'archived'
+                          ? 'Archived members appear here so you can restore them anytime while keeping accounting records intact.'
+                          : statusFilter === 'suspended'
+                            ? 'Suspended members are blocked from Check-In Desk and can be restored from here.'
+                            : 'Register a new member with photo capture or import an Excel/CSV roster.'}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => setEditingMember(null)}
-                        className="btn-brand mt-1 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
-                      >
-                        <Plus className="h-3.5 w-3.5" /> Add Member
-                      </button>
+                      {statusFilter !== 'archived' && statusFilter !== 'suspended' && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingMember(null)}
+                          className="btn-brand mt-1 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> Add Member
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -226,11 +424,30 @@ export const MembersScreen: React.FC = () => {
                     buildReminderWhatsAppMessage(m, branding),
                     branding.whatsapp_country_code || '92'
                   );
+                  const isSuspended = m.status === 'suspended';
+                  const isArchived = m.status === 'archived';
+                  const isRowBusy = busyRowId === m.id;
+                  const isChecked = isOwner && selectedIds.has(m.id);
+
                   return (
                     <tr
                       key={m.id}
-                      className="transition hover:bg-zinc-50 dark:hover:bg-[#18181B]"
+                      className={`transition hover:bg-zinc-50 dark:hover:bg-[#18181B] ${
+                        isChecked ? 'bg-red-500/[0.04] dark:bg-red-500/[0.06]' : ''
+                      }`}
                     >
+                      {isOwner && (
+                        <td className="w-10 px-3 py-3.5 text-center">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectRow(m.id)}
+                            aria-label={`Select ${m.full_name} (${m.member_code})`}
+                            className="h-4 w-4 cursor-pointer rounded border-zinc-400 accent-amber-500"
+                          />
+                        </td>
+                      )}
+
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="hairline-border h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-[#18181B]">
@@ -292,38 +509,85 @@ export const MembersScreen: React.FC = () => {
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            title="Collect Fee / Renew"
-                            onClick={() => setFeeMember(m)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
-                          >
-                            <Banknote className="h-3.5 w-3.5" />
-                            Fee
-                          </button>
-                          <button
-                            type="button"
-                            title={m.status === 'frozen' ? 'Unfreeze' : 'Freeze / Hold'}
-                            onClick={() => setFreezeTarget(m)}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                              m.status === 'frozen'
-                                ? 'bg-sky-600 text-white hover:bg-sky-500'
-                                : 'surface-elevated text-zinc-700 hover:brightness-110 dark:text-zinc-200'
-                            }`}
-                          >
-                            <Snowflake className="h-3.5 w-3.5" />
-                            {m.status === 'frozen' ? 'Unfreeze' : 'Freeze'}
-                          </button>
-                          <a
-                            href={waUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Send WhatsApp Reminder"
-                            className="btn-tactile rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5" />
-                          </a>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {isSuspended || isArchived ? (
+                            <button
+                              type="button"
+                              disabled={isRowBusy}
+                              title={
+                                isSuspended
+                                  ? 'Restore / Reactivate Member'
+                                  : 'Restore Member to Active List'
+                              }
+                              onClick={() => void handleRestore(m)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                            >
+                              {isArchived ? (
+                                <ArchiveRestore className="h-3.5 w-3.5" />
+                              ) : (
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              )}
+                              {isRowBusy ? 'Restoring...' : isSuspended ? 'Reactivate' : 'Restore'}
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                title="Collect Fee / Renew"
+                                onClick={() => setFeeMember(m)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
+                              >
+                                <Banknote className="h-3.5 w-3.5" />
+                                Fee
+                              </button>
+                              <button
+                                type="button"
+                                title={m.status === 'frozen' ? 'Unfreeze' : 'Freeze / Hold'}
+                                onClick={() => setFreezeTarget(m)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                                  m.status === 'frozen'
+                                    ? 'bg-sky-600 text-white hover:bg-sky-500'
+                                    : 'surface-elevated text-zinc-700 hover:brightness-110 dark:text-zinc-200'
+                                }`}
+                              >
+                                <Snowflake className="h-3.5 w-3.5" />
+                                {m.status === 'frozen' ? 'Unfreeze' : 'Freeze'}
+                              </button>
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Send WhatsApp Reminder"
+                                className="btn-tactile rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                              </a>
+                            </>
+                          )}
+
+                          {!isSuspended && !isArchived && (
+                            <button
+                              type="button"
+                              title="Suspend / Ban Member (Blocks Check-In)"
+                              onClick={() => setSuspendTarget(m)}
+                              className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400"
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+
+                          {!isArchived && (
+                            <button
+                              type="button"
+                              disabled={isRowBusy}
+                              title="Archive Member (Hides from active list, preserves history)"
+                              onClick={() => void handleArchive(m)}
+                              className="surface-elevated rounded-lg p-1.5 text-zinc-600 transition hover:text-zinc-900 disabled:opacity-50 dark:text-[#A1A1AA] dark:hover:text-white"
+                            >
+                              <Archive className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             title="Edit Member"
@@ -332,6 +596,18 @@ export const MembersScreen: React.FC = () => {
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
+
+                          {/* Owner-Only Permanent Delete */}
+                          {isOwner && (
+                            <button
+                              type="button"
+                              title="Permanently Delete Member (Owner Only)"
+                              onClick={() => setDeleteTargets([m])}
+                              className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-600 transition hover:bg-red-500/20 dark:text-red-400"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -407,6 +683,47 @@ export const MembersScreen: React.FC = () => {
             onClose={() => setFreezeTarget(null)}
             onUpdated={() => {
               setFreezeTarget(null);
+              void loadPage();
+            }}
+          />
+        )}
+
+        {suspendTarget && (
+          <SuspendMemberModal
+            member={suspendTarget}
+            onClose={() => setSuspendTarget(null)}
+            onSuspended={(updated) => {
+              setSuspendTarget(null);
+              showNotice(
+                `${updated.full_name} (${updated.member_code}) suspended — Check-In Desk is now blocked.`
+              );
+              void loadPage();
+            }}
+          />
+        )}
+
+        {isOwner && deleteTargets && deleteTargets.length > 0 && (
+          <PermanentDeleteMemberModal
+            members={deleteTargets}
+            onClose={() => setDeleteTargets(null)}
+            onDeleted={({ deletedCount, photosRemoved }) => {
+              setDeleteTargets(null);
+              setSelectedIds(new Set());
+              showNotice(
+                `Permanently deleted ${deletedCount} member${deletedCount === 1 ? '' : 's'}${
+                  photosRemoved > 0
+                    ? ` and removed ${photosRemoved} private photo${photosRemoved === 1 ? '' : 's'}`
+                    : ''
+                }.`
+              );
+              void loadPage();
+            }}
+            onArchivedInstead={(count) => {
+              setDeleteTargets(null);
+              setSelectedIds(new Set());
+              showNotice(
+                `Archived ${count} member${count === 1 ? '' : 's'} instead — all accounting history preserved.`
+              );
               void loadPage();
             }}
           />

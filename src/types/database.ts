@@ -3,8 +3,15 @@ export type SectionFilter = Section | 'all';
 export type ExpenseSection = Section | 'shared';
 export type UserRole = 'owner' | 'staff';
 
-export type MemberStatus = 'active' | 'frozen' | 'expired';
-export type MemberStatusFilter = 'all' | 'active' | 'frozen' | 'expired' | 'due_soon';
+export type MemberStatus = 'active' | 'frozen' | 'expired' | 'suspended' | 'archived';
+export type MemberStatusFilter =
+  | 'all'
+  | 'active'
+  | 'frozen'
+  | 'expired'
+  | 'due_soon'
+  | 'suspended'
+  | 'archived';
 
 export type PlanDuration = 'monthly' | 'quarterly' | 'annual';
 export type PaymentMethod = 'cash' | 'card' | 'bank_transfer' | 'mobile_wallet';

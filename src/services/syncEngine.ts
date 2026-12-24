@@ -275,6 +275,8 @@ export async function syncRemoteCacheToDexie(section: SectionFilter): Promise<nu
     'id, member_code, section, full_name, phone, email, gender, dob, address, emergency_contact, photo_url, status, current_plan_id, plan_name, start_date, end_date, frozen_at, frozen_days, freeze_reason, total_fee, paid_amount, due_amount, has_pt_addon, notes, client_sync_id, created_at, updated_at';
 
   let syncedMembers = 0;
+  let completedFullMemberFetch = true;
+  const remoteMemberIds = new Set<string>();
   const pageSize = 1000;
   for (let offset = 0; offset < 10000; offset += pageSize) {
     let q = supabase
@@ -288,10 +290,40 @@ export async function syncRemoteCacheToDexie(section: SectionFilter): Promise<nu
     }
 
     const { data, error } = await q;
-    if (error || !data || data.length === 0) break;
+    if (error) {
+      completedFullMemberFetch = false;
+      break;
+    }
+    if (!data || data.length === 0) break;
     await db.members.bulkPut(data as never[]);
+    for (const row of data as Array<{ id: string }>) {
+      remoteMemberIds.add(row.id);
+    }
     syncedMembers += data.length;
     if (data.length < pageSize) break;
+  }
+
+  // Prune locally cached members that were permanently deleted remotely on another device
+  // (never pruning any member with a pending/failed local syncQueue mutation)
+  if (completedFullMemberFetch) {
+    const [localScopeMembers, unsyncedItems] = await Promise.all([
+      section === 'all'
+        ? db.members.toArray()
+        : db.members.where('section').equals(section).toArray(),
+      db.syncQueue.where('status').anyOf(['pending', 'failed']).toArray(),
+    ]);
+    const protectedIds = new Set<string>();
+    for (const item of unsyncedItems) {
+      if (item.entity === 'member' && item.payload.id) {
+        protectedIds.add(String(item.payload.id));
+      }
+    }
+    const staleIds = localScopeMembers
+      .filter((m) => !remoteMemberIds.has(m.id) && !protectedIds.has(m.id))
+      .map((m) => m.id);
+    if (staleIds.length > 0) {
+      await db.members.bulkDelete(staleIds);
+    }
   }
 
   // Sync plans, lockers, products, branding in parallel with explicit minimal columns

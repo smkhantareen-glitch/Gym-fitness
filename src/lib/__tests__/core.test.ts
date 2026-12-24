@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDaysISO,
+  computeRestoredMemberStatus,
   computeUnfreezeExtension,
   diffDaysISO,
   getMemberEffectiveStatus,
+  isMemberCheckInBlocked,
+  isPermanentDeleteConfirmed,
 } from '@/lib/dateUtils';
 import { buildWhatsAppUrl, formatWhatsAppNumber } from '@/lib/whatsapp';
 import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
@@ -25,7 +28,7 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
     expect(res.totalFrozenDays).toBe(17);
   });
 
-  it('classifies active, due_soon (<=7d), frozen, and expired statuses accurately', () => {
+  it('classifies active, due_soon (<=7d), frozen, expired, suspended, and archived statuses accurately', () => {
     const today = '2026-12-22';
     expect(getMemberEffectiveStatus({ status: 'active', end_date: '2027-01-15' }, today)).toBe(
       'active'
@@ -39,6 +42,38 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
     expect(getMemberEffectiveStatus({ status: 'frozen', end_date: '2026-12-15' }, today)).toBe(
       'frozen'
     );
+    expect(getMemberEffectiveStatus({ status: 'suspended', end_date: '2026-12-01' }, today)).toBe(
+      'suspended'
+    );
+    expect(getMemberEffectiveStatus({ status: 'archived', end_date: '2027-06-01' }, today)).toBe(
+      'archived'
+    );
+  });
+
+  it('blocks check-in for suspended and archived members and restores status accurately', () => {
+    expect(isMemberCheckInBlocked({ status: 'active' })).toBe(false);
+    expect(isMemberCheckInBlocked({ status: 'frozen' })).toBe(false);
+    expect(isMemberCheckInBlocked({ status: 'expired' })).toBe(false);
+    expect(isMemberCheckInBlocked({ status: 'suspended' })).toBe(true);
+    expect(isMemberCheckInBlocked({ status: 'archived' })).toBe(true);
+
+    expect(computeRestoredMemberStatus({ end_date: '2027-01-10' }, '2026-12-22')).toBe('active');
+    expect(computeRestoredMemberStatus({ end_date: '2026-12-22' }, '2026-12-22')).toBe('active');
+    expect(computeRestoredMemberStatus({ end_date: '2026-12-10' }, '2026-12-22')).toBe('expired');
+  });
+
+  it('enforces strong confirmation for single and bulk permanent member deletion', () => {
+    // Single member accepts exact member code (case-insensitive) or DELETE
+    expect(isPermanentDeleteConfirmed('GYM-1001', 'GYM-1001')).toBe(true);
+    expect(isPermanentDeleteConfirmed('  gym-1001  ', 'GYM-1001')).toBe(true);
+    expect(isPermanentDeleteConfirmed('delete', 'GYM-1001')).toBe(true);
+    expect(isPermanentDeleteConfirmed('GYM-9999', 'GYM-1001')).toBe(false);
+    expect(isPermanentDeleteConfirmed('', 'GYM-1001')).toBe(false);
+
+    // Bulk deletion requires typing DELETE
+    expect(isPermanentDeleteConfirmed('DELETE', null)).toBe(true);
+    expect(isPermanentDeleteConfirmed('delete', null)).toBe(true);
+    expect(isPermanentDeleteConfirmed('GYM-1001', null)).toBe(false);
   });
 
   it('handles date arithmetic across year boundaries', () => {
