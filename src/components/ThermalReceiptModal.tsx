@@ -9,7 +9,7 @@ import {
   formatTimeShort,
   normalizeCurrencySymbol,
 } from '@/lib/dateUtils';
-import { buildReceiptWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
+import { buildReceiptWhatsAppMessage, buildWhatsAppShareUrl, buildWhatsAppUrl } from '@/lib/whatsapp';
 import { SECTION_META, type ReceiptData } from '@/types/database';
 
 interface ThermalReceiptModalProps {
@@ -20,16 +20,16 @@ interface ThermalReceiptModalProps {
 export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receipt, onClose }) => {
   const { branding } = useBranding();
   const [paperSize, setPaperSize] = useState<'58mm' | '80mm'>('80mm');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   if (!receipt) return null;
 
   const cur = normalizeCurrencySymbol(branding.currency_symbol);
   const whatsappMessage = buildReceiptWhatsAppMessage(receipt, branding);
-  const whatsappUrl = buildWhatsAppUrl(
-    receipt.phone || '',
-    whatsappMessage,
-    branding.whatsapp_country_code || '92'
-  );
+  const hasRawPhone = Boolean(receipt.phone && receipt.phone.trim());
+  const whatsappUrl = hasRawPhone
+    ? buildWhatsAppUrl(receipt.phone, whatsappMessage, branding.whatsapp_country_code || '92')
+    : buildWhatsAppShareUrl(whatsappMessage);
 
   const handlePrint = () => {
     // Inject dynamic @page width for thermal roll printers
@@ -209,16 +209,37 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ receip
         </div>
 
         {/* Actions (hidden on print) */}
-        <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3.5 dark:border-slate-800">
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-tactile inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500"
+        {phoneError && (
+          <div
+            role="alert"
+            className="no-print border-t border-amber-500/30 bg-amber-500/10 px-5 py-2 text-xs font-semibold text-amber-600 dark:text-amber-300"
           >
-            <MessageCircle className="h-4 w-4" />
-            Send on WhatsApp
-          </a>
+            {phoneError}
+          </div>
+        )}
+        <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3.5 dark:border-slate-800">
+          {whatsappUrl ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-tactile inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Send on WhatsApp
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                setPhoneError("Invalid phone number — please edit this member's phone.")
+              }
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/12 px-4 py-2.5 text-xs font-semibold text-amber-600 hover:bg-amber-500/20 dark:text-amber-300"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Send on WhatsApp
+            </button>
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"

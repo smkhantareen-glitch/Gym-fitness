@@ -18,8 +18,9 @@ import type { Member } from '@/types/database';
 interface MemberActionsMenuProps {
   member: Member;
   isOwner: boolean;
-  whatsappUrl: string;
+  whatsappUrl: string | null;
   busy?: boolean;
+  onInvalidPhone?: () => void;
   onEdit: () => void;
   onCollectFee: () => void;
   onPrintReceipt: () => void;
@@ -38,6 +39,7 @@ export const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
   isOwner,
   whatsappUrl,
   busy = false,
+  onInvalidPhone,
   onEdit,
   onCollectFee,
   onPrintReceipt,
@@ -217,7 +219,7 @@ export const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
                 <span>Collect Fee / Renew</span>
               </button>
 
-              {hasPhone ? (
+              {whatsappUrl ? (
                 <a
                   href={whatsappUrl}
                   target="_blank"
@@ -229,6 +231,20 @@ export const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
                   <MessageCircle className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                   <span>Send WhatsApp Reminder</span>
                 </a>
+              ) : hasPhone ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onInvalidPhone?.();
+                  }}
+                  title="Invalid phone number — edit this member's phone"
+                  className={itemBase}
+                >
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span className="truncate">Send WhatsApp Reminder</span>
+                </button>
               ) : (
                 <button
                   type="button"

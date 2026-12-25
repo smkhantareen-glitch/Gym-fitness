@@ -81,36 +81,120 @@ export function pruneOldRemindedKeys(currentGymDayKey = getGymDayKey()): void {
   }
 }
 
+function normalizeSinglePhoneCandidate(raw: string, defaultCountryCode = '92'): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const cc = defaultCountryCode.replace(/\D/g, '') || '92';
+  const startsWithPlus = trimmed.startsWith('+');
+  let digits = trimmed.replace(/\D/g, '');
+  if (!digits) return null;
+
+  // Strip international '00' dialing prefix (e.g. 00923001112233 -> 923001112233)
+  if (!startsWithPlus && digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+
+  // Pakistani mobile & local normalization
+  if (!startsWithPlus && cc === '92') {
+    if (/^03\d{9}$/.test(digits)) {
+      digits = `92${digits.slice(1)}`;
+    } else if (/^3\d{9}$/.test(digits)) {
+      digits = `92${digits}`;
+    } else if (/^0\d{9,10}$/.test(digits)) {
+      digits = `92${digits.slice(1)}`;
+    }
+  } else if (!startsWithPlus) {
+    if (digits.startsWith('0') && digits.length >= 10 && digits.length <= 12) {
+      digits = `${cc}${digits.slice(1)}`;
+    } else if (digits.length === 10 && !digits.startsWith(cc)) {
+      digits = `${cc}${digits}`;
+    }
+  }
+
+  // Enforce valid E.164 digit length (10–15 digits)
+  if (digits.length < 10 || digits.length > 15) {
+    return null;
+  }
+
+  // Pakistani mobile numbers (923...) must be exactly 12 digits
+  if (digits.startsWith('923') && digits.length !== 12) {
+    return null;
+  }
+
+  return digits;
+}
+
+/**
+ * Extracts and normalizes the first valid phone candidate from a member's phone string.
+ * Handles multiple numbers separated by `/`, `,`, `;`, `|`, newlines, or spaces,
+ * and returns null if no valid 10–15 digit international phone number is found.
+ */
+export function normalizeWhatsAppPhone(
+  phone?: string | null,
+  defaultCountryCode = '92'
+): string | null {
+  if (!phone) return null;
+  const trimmed = phone.trim();
+  if (!trimmed) return null;
+
+  // Split explicit multi-number separators first (/, comma, semicolon, pipe, newline, &)
+  const segments = trimmed
+    .split(/[/,;|&\r\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const segment of segments) {
+    const direct = normalizeSinglePhoneCandidate(segment, defaultCountryCode);
+    if (direct) return direct;
+
+    // Fallback: handle space-separated distinct phone numbers (e.g. "03111245785 03130267697")
+    const spaceParts = segment.split(/\s+/).filter(Boolean);
+    if (spaceParts.length > 1) {
+      for (const part of spaceParts) {
+        const candidate = normalizeSinglePhoneCandidate(part, defaultCountryCode);
+        if (candidate) return candidate;
+      }
+    }
+  }
+
+  return null;
+}
+
 /**
  * Formats a phone number for wa.me links using the gym's configured default country code.
+ * Returns empty string if the phone number is missing or invalid.
  */
 export function formatWhatsAppNumber(
   phone?: string | null,
   defaultCountryCode = '92'
 ): string {
-  if (!phone) return '';
-  const digits = phone.replace(/\D/g, '');
-  if (!digits) return '';
-  if (phone.trim().startsWith('+')) return digits;
-  if (digits.startsWith('00')) return digits.slice(2);
-  if (digits.startsWith('0')) return `${defaultCountryCode}${digits.slice(1)}`;
-  if (digits.length <= 10) return `${defaultCountryCode}${digits}`;
-  return digits;
+  return normalizeWhatsAppPhone(phone, defaultCountryCode) ?? '';
 }
 
 export function hasValidWhatsAppPhone(phone?: string | null, defaultCountryCode = '92'): boolean {
-  const intl = formatWhatsAppNumber(phone, defaultCountryCode);
-  return intl.length >= 10;
+  return normalizeWhatsAppPhone(phone, defaultCountryCode) !== null;
 }
 
+/**
+ * Builds a single-encoded official wa.me URL (`https://wa.me/<digits>?text=...`).
+ * Returns null if the phone number is missing or invalid so callers never open a broken link.
+ */
 export function buildWhatsAppUrl(
   phone: string | null | undefined,
   message: string,
   defaultCountryCode = '92'
-): string {
-  const intl = formatWhatsAppNumber(phone, defaultCountryCode);
-  const encoded = encodeURIComponent(message);
-  return intl ? `https://wa.me/${intl}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+): string | null {
+  const digits = normalizeWhatsAppPhone(phone, defaultCountryCode);
+  if (!digits) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * Builds a contact-picker wa.me URL (no phone number) for walk-in POS receipts.
+ */
+export function buildWhatsAppShareUrl(message: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 
 export function buildExpiringTomorrowWhatsAppMessage(

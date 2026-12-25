@@ -54,6 +54,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [gymDay, setGymDay] = useState<string>(() => getGymDayKey());
+  const [phoneNotice, setPhoneNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!phoneNotice) return;
+    const t = window.setTimeout(() => setPhoneNotice(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [phoneNotice]);
 
   const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
@@ -294,6 +301,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           </span>
         </div>
 
+        {phoneNotice && (
+          <div
+            role="alert"
+            className="border-b border-amber-500/25 bg-amber-500/10 px-5 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300"
+          >
+            {phoneNotice}
+          </div>
+        )}
+
         {stats.dueAlertMembers.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
             <CheckCircle2 className="mb-2 h-8 w-8 text-emerald-500/80" />
@@ -340,7 +356,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                         Due: {formatCurrency(m.due_amount, cur)}
                       </span>
                     )}
-                    {m.phone ? (
+                    {waUrl ? (
                       <a
                         href={waUrl}
                         target="_blank"
@@ -350,6 +366,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                         <MessageCircle className="h-3.5 w-3.5" />
                         WhatsApp
                       </a>
+                    ) : m.phone ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhoneNotice("Invalid phone number — please edit this member's phone.")
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 hover:bg-amber-500/20 dark:text-amber-300"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Invalid Phone
+                      </button>
                     ) : (
                       <span className="rounded-lg border border-zinc-400/20 px-3 py-1.5 text-xs text-zinc-400">
                         No Phone

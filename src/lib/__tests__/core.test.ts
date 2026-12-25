@@ -19,6 +19,7 @@ import {
   buildWhatsAppUrl,
   formatWhatsAppNumber,
   hasValidWhatsAppPhone,
+  normalizeWhatsAppPhone,
 } from '@/lib/whatsapp';
 import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
 import {
@@ -148,16 +149,30 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
 });
 
 describe('WhatsApp wa.me Zero-Cost Reminder Links', () => {
-  it('formats local phone numbers with configured default country code', () => {
+  it('formats local phone numbers with configured default country code and rejects invalid lengths', () => {
     expect(formatWhatsAppNumber('0300-1234567', '92')).toBe('923001234567');
+    expect(formatWhatsAppNumber('03130267697', '92')).toBe('923130267697');
+    expect(formatWhatsAppNumber('3130267697', '92')).toBe('923130267697');
     expect(formatWhatsAppNumber('+92 321 9998877', '92')).toBe('923219998877');
     expect(formatWhatsAppNumber('00923001112233', '92')).toBe('923001112233');
+
+    // Multi-number strings pick first valid candidate
+    expect(normalizeWhatsAppPhone('0311-1234567 / 0313-0267697', '92')).toBe('923111234567');
+    expect(normalizeWhatsAppPhone('03111245785 03130267697', '92')).toBe('923111245785');
+    expect(normalizeWhatsAppPhone('0311-1234567, 0313-0267697', '92')).toBe('923111234567');
+
+    // Concatenated 22-digit junk returns null (never opens broken wa.me link)
+    expect(normalizeWhatsAppPhone('9231112457853130267697', '92')).toBeNull();
+    expect(buildWhatsAppUrl('9231112457853130267697', 'Hello', '92')).toBeNull();
   });
 
-  it('builds properly encoded wa.me URL', () => {
-    const url = buildWhatsAppUrl('03001234567', 'Receipt #FEE-01\nPaid: Rs. 4,500', '92');
+  it('builds properly single-encoded wa.me URL without double encoding', () => {
+    const url = buildWhatsAppUrl('03001234567', '*Yahya Fitness*\nReceipt #FEE-01\nPaid: Rs. 4,500', '92');
+    expect(url).not.toBeNull();
     expect(url).toContain('https://wa.me/923001234567?text=');
     expect(url).toContain(encodeURIComponent('Receipt #FEE-01'));
+    expect(url).not.toContain('%252A');
+    expect(url).not.toContain('%2520');
   });
 
   it('computes PKT tomorrow date and renders Expiring Tomorrow WhatsApp template cleanly', () => {

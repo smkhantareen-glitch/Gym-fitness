@@ -100,7 +100,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
   const [loading, setLoading] = useState(true);
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [bulkArchiving, setBulkArchiving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'warning' } | null>(null);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Owner-only bulk selection state
@@ -115,8 +115,8 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
   const [deleteTargets, setDeleteTargets] = useState<Member[] | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
 
-  const showNotice = useCallback((msg: string) => {
-    setNotice(msg);
+  const showNotice = useCallback((msg: string, tone: 'success' | 'warning' = 'success') => {
+    setNotice({ text: msg, tone });
   }, []);
 
   useEffect(() => {
@@ -447,17 +447,24 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
         </div>
       )}
 
-      {/* Action Confirmation Notice */}
+      {/* Action Confirmation / Validation Notice */}
       {notice && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+        <div
+          role={notice.tone === 'warning' ? 'alert' : 'status'}
+          className={`flex shrink-0 items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+            notice.tone === 'warning'
+              ? 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
           <span className="inline-flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            {notice}
+            {notice.text}
           </span>
           <button
             type="button"
             onClick={() => setNotice(null)}
-            className="rounded p-0.5 hover:bg-emerald-500/20"
+            className="rounded p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
             aria-label="Dismiss notification"
           >
             <X className="h-3.5 w-3.5" />
@@ -723,7 +730,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
 
                       {isReminderQueue && (
                         <td className="w-[152px] whitespace-nowrap px-2.5 py-3">
-                          {hasPhone ? (
+                          {hasPhone && waUrl ? (
                             alreadyReminded ? (
                               <span
                                 title="Reminder already opened today"
@@ -744,6 +751,31 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
                                 Send WhatsApp
                               </a>
                             )
+                          ) : m.phone && m.phone.trim() ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  showNotice(
+                                    "Invalid phone number — please edit this member's phone.",
+                                    'warning'
+                                  )
+                                }
+                                title="Invalid phone number"
+                                className="inline-flex items-center rounded-lg border border-amber-500/30 bg-amber-500/10 p-1.5 text-amber-500 transition hover:bg-amber-500/20"
+                                aria-label="Invalid phone number"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingMember(m)}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-600 transition hover:bg-amber-500/20 dark:text-amber-400"
+                              >
+                                <Phone className="h-3 w-3 shrink-0" />
+                                Fix Phone
+                              </button>
+                            </div>
                           ) : (
                             <div className="flex items-center gap-1.5">
                               <button
@@ -780,6 +812,12 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
                           isOwner={isOwner}
                           whatsappUrl={waUrl}
                           busy={isRowBusy}
+                          onInvalidPhone={() =>
+                            showNotice(
+                              "Invalid phone number — please edit this member's phone.",
+                              'warning'
+                            )
+                          }
                           onEdit={() => setEditingMember(m)}
                           onCollectFee={() => setFeeMember(m)}
                           onPrintReceipt={() => void handlePrintThermalReceipt(m)}
