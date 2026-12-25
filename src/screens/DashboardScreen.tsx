@@ -408,14 +408,14 @@ const KpiCard: React.FC<{
     style={{ '--stagger-delay': `${delayMs}ms` } as React.CSSProperties}
     className="surface-card motion-stagger motion-card-lift flex flex-col justify-between rounded-2xl p-5 text-left hover:border-amber-500/35 dark:hover:bg-[#18181B]"
   >
-    <div className="flex w-full items-start justify-between gap-3">
-      <div>
+    <div className="flex w-full items-start justify-between gap-2.5">
+      <div className="min-w-0">
         <div className="text-xs font-medium text-zinc-500 dark:text-[#A1A1AA]">{title}</div>
-        <div className="tnum mt-1.5 text-2xl font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+        <div className="tnum mt-1.5 whitespace-nowrap text-xl font-bold tracking-tight text-zinc-900 2xl:text-2xl dark:text-[#F4F4F5]">
           {value}
         </div>
       </div>
-      <div className={`rounded-xl p-2.5 ${accent}`}>
+      <div className={`shrink-0 rounded-xl p-2.5 ${accent}`}>
         <Icon className="h-5 w-5" />
       </div>
     </div>

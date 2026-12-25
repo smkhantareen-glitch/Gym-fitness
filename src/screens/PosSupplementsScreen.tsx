@@ -581,7 +581,15 @@ export const PosSupplementsScreen: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
-              {sales.length === 0 ? (
+              {loading ? (
+                [1, 2, 3].map((n) => (
+                  <tr key={n}>
+                    <td colSpan={5} className="px-4 py-3">
+                      <div className="shimmer-card h-10 rounded-xl" />
+                    </td>
+                  </tr>
+                ))
+              ) : sales.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center justify-center gap-1.5 text-zinc-500">

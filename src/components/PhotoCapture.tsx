@@ -12,12 +12,14 @@ interface PhotoCaptureProps {
   currentPhotoUrl?: string | null;
   onCaptured: (result: CompressedPhotoResult) => void;
   label?: string;
+  helperText?: string;
 }
 
 export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
   currentPhotoUrl,
   onCaptured,
-  label = 'Member Photo (300×300 WebP)',
+  label = 'Member Photo',
+  helperText = 'Upload or capture a clear square photo.',
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(currentPhotoUrl || null);
   const [sizeInfo, setSizeInfo] = useState<string | null>(null);
@@ -192,9 +194,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
               Upload File
             </button>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Auto-cropped & compressed client-side to 300×300 WebP (~25–35KB).
-          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">{helperText}</p>
           {sizeInfo && (
             <span className="inline-flex w-fit items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
               <Check className="h-3 w-3" /> {sizeInfo}

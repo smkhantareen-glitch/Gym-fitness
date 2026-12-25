@@ -96,7 +96,6 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
 
   const [rows, setRows] = useState<Member[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [querySource, setQuerySource] = useState<'supabase' | 'dexie'>('dexie');
   const [loading, setLoading] = useState(true);
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [bulkArchiving, setBulkArchiving] = useState(false);
@@ -151,6 +150,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
 
   const loadPage = useCallback(async () => {
     setLoading(true);
+    setRows([]);
     try {
       const res = await fetchMembersPage({
         section: activeSection,
@@ -162,7 +162,6 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
       });
       setRows(res.rows);
       setTotalCount(res.totalCount);
-      setQuerySource(res.source);
     } finally {
       setLoading(false);
     }
@@ -417,13 +416,19 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
             </label>
 
             <span className="tnum text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-              Showing {startIndex}–{endIndex} of{' '}
-              <strong className="text-zinc-900 dark:text-[#F4F4F5]">
-                {totalCount.toLocaleString()}
-              </strong>
-              <span className="ml-2 text-zinc-400 dark:text-zinc-500">
-                ({querySource === 'supabase' ? 'Live' : 'Offline Cache'}, 50/page)
-              </span>
+              {loading ? (
+                'Loading members...'
+              ) : totalCount === 0 ? (
+                '0 members'
+              ) : (
+                <>
+                  {startIndex}–{endIndex} of{' '}
+                  <strong className="text-zinc-900 dark:text-[#F4F4F5]">
+                    {totalCount.toLocaleString()}
+                  </strong>{' '}
+                  {totalCount === 1 ? 'member' : 'members'}
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -442,7 +447,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) =
             </span>
           </div>
           <span className="tnum rounded-lg border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-1 font-semibold text-emerald-600 dark:text-emerald-400">
-            {remindedOnPageCount} of {rows.length} reminded today
+            {loading ? 'Checking queue...' : `${remindedOnPageCount} of ${rows.length} reminded today`}
           </span>
         </div>
       )}

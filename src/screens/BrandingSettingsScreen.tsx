@@ -77,7 +77,8 @@ export const BrandingSettingsScreen: React.FC = () => {
 
         <form onSubmit={handleSave} className="space-y-5">
           <PhotoCapture
-            label="Club Logo (300×300 WebP)"
+            label="Club Logo"
+            helperText="Upload or capture your club logo."
             currentPhotoUrl={form.logo_url}
             onCaptured={(res) => setNewLogo(res)}
           />

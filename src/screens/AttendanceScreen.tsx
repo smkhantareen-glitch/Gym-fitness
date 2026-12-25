@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Ban,
   Banknote,
-  Calendar,
   Check,
   CheckCircle2,
   Clock,
@@ -67,7 +66,6 @@ export const AttendanceScreen: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<Member[]>([]);
-  const [searchMs, setSearchMs] = useState(0);
   const [searchVersion, setSearchVersion] = useState(0);
 
   const [todayLogs, setTodayLogs] = useState<AttendanceRecord[]>([]);
@@ -144,13 +142,11 @@ export const AttendanceScreen: React.FC = () => {
   // Ultra-fast (<200ms) local lookup across thousands of cached members
   useEffect(() => {
     let active = true;
-    const t0 = performance.now();
     void searchMembersFastLocal(activeSection, query, 30, {
       excludeArchivedWhenEmpty: true,
     }).then((res) => {
       if (active) {
         setMatches(res);
-        setSearchMs(Math.max(1, Math.round(performance.now() - t0)));
       }
     });
     return () => {
@@ -290,9 +286,6 @@ export const AttendanceScreen: React.FC = () => {
                 {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
                 <span className="hidden sm:inline">{muted ? 'Muted' : 'Sound'}</span>
               </button>
-              <span className="tnum shrink-0 whitespace-nowrap rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                {searchMs}ms search
-              </span>
             </div>
           </div>
 
@@ -595,8 +588,7 @@ export const AttendanceScreen: React.FC = () => {
             </span>
 
             {isOwner ? (
-              <label className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-[#A1A1AA]" />
+              <label className="inline-flex items-center">
                 <span className="sr-only">Select attendance log date</span>
                 <input
                   type="date"
@@ -606,7 +598,7 @@ export const AttendanceScreen: React.FC = () => {
                   onChange={(e) => {
                     if (e.target.value) setSelectedLogDay(e.target.value);
                   }}
-                  className="tnum hairline-border rounded-lg bg-zinc-50 px-2 py-1 text-[11px] font-semibold text-zinc-700 [color-scheme:light] focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5] dark:[color-scheme:dark]"
+                  className="tnum hairline-border rounded-lg bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 [color-scheme:light] focus:border-amber-500/60 focus:outline-none dark:bg-[#18181B] dark:text-[#F4F4F5] dark:[color-scheme:dark]"
                 />
               </label>
             ) : (

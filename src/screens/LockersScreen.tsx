@@ -272,11 +272,11 @@ export const LockersScreen: React.FC = () => {
                             ? l.member_code
                               ? `${l.member_name} (${l.member_code})`
                               : l.member_name
-                            : 'Assigned (no member linked)'
+                            : 'Assigned (tap to link member)'
                         }
                         className="truncate font-bold text-zinc-900 dark:text-[#F4F4F5]"
                       >
-                        {l.member_name || 'Assigned'}
+                        {l.member_name || (l.member_id ? 'Assigned Member' : 'Tap to link member')}
                       </div>
                       {l.member_code && (
                         <div className="tnum truncate font-mono text-[10px] text-zinc-600 dark:text-[#A1A1AA]">

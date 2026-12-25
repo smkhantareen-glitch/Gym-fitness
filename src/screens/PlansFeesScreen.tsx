@@ -395,7 +395,15 @@ export const PlansFeesScreen: React.FC<PlansFeesScreenProps> = ({ onNavigate }) 
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
-              {payments.length === 0 ? (
+              {loading ? (
+                [1, 2, 3].map((n) => (
+                  <tr key={n}>
+                    <td colSpan={6} className="px-4 py-3">
+                      <div className="shimmer-card h-10 rounded-xl" />
+                    </td>
+                  </tr>
+                ))
+              ) : payments.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center justify-center gap-2">
@@ -458,7 +466,7 @@ export const PlansFeesScreen: React.FC<PlansFeesScreenProps> = ({ onNavigate }) 
                           {formatCurrency(p.due_after, cur)}
                         </span>
                       ) : (
-                        <span className="text-zinc-500">0</span>
+                        <span className="font-semibold text-emerald-500">Cleared</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">

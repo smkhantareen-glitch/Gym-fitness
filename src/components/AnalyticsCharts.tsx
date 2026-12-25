@@ -22,10 +22,12 @@ interface TrendChartProps {
 }
 
 export const RevenueCheckinTrendChart: React.FC<TrendChartProps> = ({ data, currency }) => {
-  const { accentColor, theme } = useBranding();
+  const { theme } = useBranding();
   const hasActivity = data.some((d) => d.revenue > 0 || d.checkins > 0);
   const gridColor = theme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.07)';
   const tickColor = theme === 'dark' ? '#71717A' : '#64748B';
+  const revenueColor = '#10B981';
+  const checkinsColor = '#F59E0B';
 
   return (
     <div className="surface-card flex flex-col rounded-2xl p-5">
@@ -40,11 +42,11 @@ export const RevenueCheckinTrendChart: React.FC<TrendChartProps> = ({ data, curr
         </div>
         <div className="flex items-center gap-3 text-[11px] font-medium text-zinc-500 dark:text-[#A1A1AA]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accentColor }} />
+            <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: revenueColor }} />
             Revenue
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: checkinsColor }} />
             Check-Ins
           </span>
         </div>
@@ -66,8 +68,8 @@ export const RevenueCheckinTrendChart: React.FC<TrendChartProps> = ({ data, curr
             <ComposedChart data={data} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
               <defs>
                 <linearGradient id="obsidianRevGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={accentColor} stopOpacity={0.32} />
-                  <stop offset="95%" stopColor={accentColor} stopOpacity={0.0} />
+                  <stop offset="5%" stopColor={revenueColor} stopOpacity={0.32} />
+                  <stop offset="95%" stopColor={revenueColor} stopOpacity={0.0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
@@ -113,8 +115,8 @@ export const RevenueCheckinTrendChart: React.FC<TrendChartProps> = ({ data, curr
               <Bar
                 yAxisId="att"
                 dataKey="checkins"
-                fill="#10B981"
-                fillOpacity={0.75}
+                fill={checkinsColor}
+                fillOpacity={0.82}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={14}
               />
@@ -122,7 +124,7 @@ export const RevenueCheckinTrendChart: React.FC<TrendChartProps> = ({ data, curr
                 yAxisId="rev"
                 type="monotone"
                 dataKey="revenue"
-                stroke={accentColor}
+                stroke={revenueColor}
                 strokeWidth={2}
                 fill="url(#obsidianRevGrad)"
               />

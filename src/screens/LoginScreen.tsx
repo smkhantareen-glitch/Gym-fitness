@@ -132,12 +132,9 @@ export const LoginScreen: React.FC = () => {
         </form>
 
         {/* Role Routing Security Notice */}
-        <div className="surface-elevated flex items-start gap-2.5 rounded-xl p-3 text-[11px] text-zinc-600 dark:text-[#A1A1AA]">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-          <span>
-            Role-based access enforced via Supabase RLS. Section staff are automatically locked to
-            their assigned section.
-          </span>
+        <div className="surface-elevated flex items-center gap-2.5 rounded-xl p-3 text-[11px] text-zinc-600 dark:text-[#A1A1AA]">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-500" />
+          <span>Authorized staff &amp; owner access only.</span>
         </div>
 
         {/* Local Preview Mode */}

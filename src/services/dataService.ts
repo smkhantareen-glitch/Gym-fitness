@@ -1165,7 +1165,11 @@ export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
 
     if (!error && data) {
       const normalized: Locker[] = data.map((row: Record<string, unknown>) => {
-        const m = row.members as { full_name?: string; member_code?: string } | null;
+        const rawMembers = row.members as
+          | { full_name?: string; member_code?: string }
+          | Array<{ full_name?: string; member_code?: string }>
+          | null;
+        const m = Array.isArray(rawMembers) ? rawMembers[0] : rawMembers;
         const { members: _ignore, ...rest } = row;
         return {
           ...(rest as unknown as Locker),
@@ -1173,6 +1177,34 @@ export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
           member_code: m?.member_code ?? null,
         };
       });
+
+      // Backfill any assigned locker whose relation embed came back null
+      const missingMemberIds = Array.from(
+        new Set(
+          normalized
+            .filter((l) => Boolean(l.member_id && !l.member_name))
+            .map((l) => l.member_id as string)
+        )
+      );
+      if (missingMemberIds.length > 0) {
+        const { data: memberRows } = await supabase
+          .from('members')
+          .select('id, full_name, member_code')
+          .in('id', missingMemberIds);
+        const byId = new Map(
+          (memberRows || []).map((m) => [m.id as string, m as { full_name: string; member_code: string }])
+        );
+        for (const l of normalized) {
+          if (l.member_id && !l.member_name) {
+            const match = byId.get(l.member_id);
+            if (match) {
+              l.member_name = match.full_name;
+              l.member_code = match.member_code;
+            }
+          }
+        }
+      }
+
       await db.lockers.bulkPut(normalized).catch(() => {});
       return normalized;
     }
@@ -1184,8 +1216,32 @@ export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
       if (section !== 'all') plainQ = plainQ.eq('section', section);
       const { data: plainData, error: plainErr } = await plainQ;
       if (!plainErr && plainData) {
+        const memberIds = Array.from(
+          new Set(
+            (plainData as Locker[])
+              .filter((l) => Boolean(l.member_id))
+              .map((l) => l.member_id as string)
+          )
+        );
+        const byId = new Map<string, { full_name: string; member_code: string }>();
+        if (memberIds.length > 0) {
+          const { data: remoteMembers } = await supabase
+            .from('members')
+            .select('id, full_name, member_code')
+            .in('id', memberIds);
+          (remoteMembers || []).forEach((m) => {
+            byId.set(m.id as string, {
+              full_name: m.full_name as string,
+              member_code: m.member_code as string,
+            });
+          });
+        }
         const localMembers = await db.members.toArray();
-        const byId = new Map(localMembers.map((m) => [m.id, m]));
+        localMembers.forEach((m) => {
+          if (!byId.has(m.id)) {
+            byId.set(m.id, { full_name: m.full_name, member_code: m.member_code });
+          }
+        });
         const normalized: Locker[] = (plainData as Locker[]).map((l) => {
           const m = l.member_id ? byId.get(l.member_id) : undefined;
           return {
@@ -1200,11 +1256,23 @@ export async function fetchLockers(section: SectionFilter): Promise<Locker[]> {
     }
   }
 
-  const list =
+  const [list, localMembers] = await Promise.all([
     section === 'all'
-      ? await db.lockers.toArray()
-      : await db.lockers.where('section').equals(section).toArray();
-  return list.sort((a, b) => a.locker_number.localeCompare(b.locker_number));
+      ? db.lockers.toArray()
+      : db.lockers.where('section').equals(section).toArray(),
+    db.members.toArray(),
+  ]);
+  const byId = new Map(localMembers.map((m) => [m.id, m]));
+  return list
+    .map((l) => {
+      const m = l.member_id ? byId.get(l.member_id) : undefined;
+      return {
+        ...l,
+        member_name: l.member_name || m?.full_name || null,
+        member_code: l.member_code || m?.member_code || null,
+      };
+    })
+    .sort((a, b) => a.locker_number.localeCompare(b.locker_number));
 }
 
 export async function saveLocker(locker: Locker): Promise<Locker> {
