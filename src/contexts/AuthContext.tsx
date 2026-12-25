@@ -305,11 +305,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Sign-in is currently unavailable right now. Please try again.');
     }
     const redirectTo = `${window.location.origin}${window.location.pathname}`;
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo },
     });
-    if (error) {
+    if (error || !data?.url) {
       throw new Error(toFriendlyAuthError(error, 'Unable to open Google sign-in right now.'));
     }
   };

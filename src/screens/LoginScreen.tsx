@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -70,6 +70,36 @@ export const LoginScreen: React.FC = () => {
   const [resetSent, setResetSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const googleTimeoutRef = useRef<number | null>(null);
+
+  const clearGoogleLoading = () => {
+    if (googleTimeoutRef.current !== null) {
+      window.clearTimeout(googleTimeoutRef.current);
+      googleTimeoutRef.current = null;
+    }
+    setGoogleLoading(false);
+  };
+
+  // Reset Google redirecting state if user navigates back (bfcache/pageshow) or returns to tab
+  useEffect(() => {
+    const handlePageShow = () => {
+      clearGoogleLoading();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        clearGoogleLoading();
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (googleTimeoutRef.current !== null) {
+        window.clearTimeout(googleTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Continue with Google is strictly Web/PWA only (hidden on Electron .exe and Capacitor Android .apk)
   const showGoogleButton = useMemo(
@@ -89,6 +119,7 @@ export const LoginScreen: React.FC = () => {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    clearGoogleLoading();
     setError(null);
     setSuccessMessage(null);
     clearAuthNotice();
@@ -107,11 +138,21 @@ export const LoginScreen: React.FC = () => {
     setSuccessMessage(null);
     clearAuthNotice();
     setGoogleLoading(true);
+
+    // Fallback reset in case the browser blocks or cancels the redirect
+    if (googleTimeoutRef.current !== null) {
+      window.clearTimeout(googleTimeoutRef.current);
+    }
+    googleTimeoutRef.current = window.setTimeout(() => {
+      googleTimeoutRef.current = null;
+      setGoogleLoading(false);
+    }, 10_000);
+
     try {
       await signInWithGoogle();
     } catch (err) {
+      clearGoogleLoading();
       setError(toFriendlyAuthError(err, 'Unable to sign in with Google right now.'));
-      setGoogleLoading(false);
     }
   };
 
@@ -486,7 +527,7 @@ export const LoginScreen: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={loading || googleLoading}
+                disabled={loading}
                 className="btn-brand w-full rounded-xl py-2.5 text-sm font-bold tracking-tight shadow-sm transition disabled:opacity-60"
               >
                 {loading ? 'Signing in...' : 'Sign In'}
