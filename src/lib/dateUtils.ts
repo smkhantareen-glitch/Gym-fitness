@@ -19,6 +19,59 @@ export function todayISO(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+const PKT_OFFSET_MS = 5 * 60 * 60 * 1000; // Asia/Karachi = UTC+5 (no DST)
+const GYM_DAY_ROLLOVER_MS = 5 * 60 * 60 * 1000; // 5:00 AM PKT daily rollover
+
+export interface GymDayWindow {
+  gymDayKey: string;
+  /** Inclusive UTC ISO timestamp for 05:00:00.000 PKT on gymDayKey */
+  startISO: string;
+  /** Inclusive UTC ISO timestamp for 04:59:59.999 PKT the next day */
+  endISO: string;
+  /** Milliseconds from `now` until the next 5:00 AM PKT rollover */
+  nextRolloverMs: number;
+}
+
+/**
+ * Computes the "Gym Day" key (YYYY-MM-DD) in Asia/Karachi (PKT, UTC+5),
+ * shifted back by 5 hours so each operational gym day runs
+ * 5:00 AM PKT through 4:59:59.999 AM PKT the next morning.
+ */
+export function getGymDayKey(date: Date = new Date()): string {
+  const shiftedMs = date.getTime() + PKT_OFFSET_MS - GYM_DAY_ROLLOVER_MS;
+  const d = new Date(shiftedMs);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Returns the UTC start/end ISO timestamps covering a 5:00 AM PKT -> 4:59:59.999 AM PKT
+ * Gym Day window, plus milliseconds remaining until the next 5:00 AM PKT rollover.
+ */
+export function getGymDayWindow(gymDayKey?: string, now: Date = new Date()): GymDayWindow {
+  const key = gymDayKey || getGymDayKey(now);
+  const [y, m, d] = key.split('-').map(Number);
+  // 05:00:00.000 PKT on YYYY-MM-DD expressed in UTC ms
+  const startMs = Date.UTC(y, m - 1, d, 5, 0, 0, 0) - PKT_OFFSET_MS;
+  const endMs = startMs + 24 * 60 * 60 * 1000 - 1;
+
+  // Compute ms until next 5:00 AM PKT relative to `now`
+  const currentKey = getGymDayKey(now);
+  const [cy, cm, cd] = currentKey.split('-').map(Number);
+  const currentStartMs = Date.UTC(cy, cm - 1, cd, 5, 0, 0, 0) - PKT_OFFSET_MS;
+  const nextRolloverAt = currentStartMs + 24 * 60 * 60 * 1000;
+  const nextRolloverMs = Math.max(1000, nextRolloverAt - now.getTime());
+
+  return {
+    gymDayKey: key,
+    startISO: new Date(startMs).toISOString(),
+    endISO: new Date(endMs).toISOString(),
+    nextRolloverMs,
+  };
+}
+
 export function currentMonthISO(date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');

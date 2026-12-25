@@ -5,6 +5,8 @@ import {
   computeRestoredMemberStatus,
   computeUnfreezeExtension,
   generateReceiptNo,
+  getGymDayKey,
+  getGymDayWindow,
   getMemberEffectiveStatus,
   getMonthDateBounds,
   isMemberCheckInBlocked,
@@ -1030,7 +1032,8 @@ export async function searchMembersFastLocal(
 
 export async function markMemberAttendance(
   member: Member,
-  markedBy?: string
+  markedBy?: string,
+  options?: { onSynced?: (recordId: string) => void }
 ): Promise<AttendanceRecord> {
   if (isMemberCheckInBlocked(member)) {
     throw new Error(
@@ -1039,9 +1042,10 @@ export async function markMemberAttendance(
         : 'Check-in blocked: This member is archived. Restore them first.'
     );
   }
-  const today = todayISO();
+  const now = new Date();
+  const gymDay = getGymDayKey(now);
   const syncId = uuidv4();
-  const effStatus = getMemberEffectiveStatus(member, today);
+  const effStatus = getMemberEffectiveStatus(member, gymDay);
 
   const record: AttendanceRecord = {
     id: uuidv4(),
@@ -1049,8 +1053,8 @@ export async function markMemberAttendance(
     member_name: member.full_name,
     member_code: member.member_code,
     section: member.section,
-    check_in_date: today,
-    checked_in_at: new Date().toISOString(),
+    check_in_date: gymDay,
+    checked_in_at: now.toISOString(),
     marked_by: markedBy || null,
     status_snapshot: effStatus,
     due_snapshot: member.due_amount,
@@ -1064,20 +1068,55 @@ export async function markMemberAttendance(
   if (isSupabaseConfigured) {
     await enqueueSyncAction('attendance', syncId, record as unknown as Record<string, unknown>);
     if (navigator.onLine) {
-      // Non-blocking background flush with duplicate-safe upsert on client_sync_id
-      void flushSyncQueue();
+      // Immediate background flush with duplicate-safe upsert on client_sync_id,
+      // notifying caller as soon as the entry is confirmed synced.
+      void flushSyncQueue().then(async () => {
+        const refreshed = await db.attendance.get(record.id);
+        if (refreshed?.synced) {
+          options?.onSynced?.(record.id);
+        }
+      });
     }
   }
 
   return record;
 }
 
-export async function fetchTodayAttendance(section: SectionFilter, dateISO = todayISO()): Promise<AttendanceRecord[]> {
+/**
+ * Undoes a check-in entry cleanly from both pending offline queue, local Dexie cache,
+ * and remote Supabase `attendance` table (respecting section RLS).
+ */
+export async function undoAttendanceRecord(record: AttendanceRecord): Promise<void> {
+  // Remove any pending/failed queue item first so an offline check-in never replays later
+  if (record.client_sync_id) {
+    await db.syncQueue.where('client_sync_id').equals(record.client_sync_id).delete().catch(() => {});
+  }
+
+  await db.attendance.delete(record.id).catch(() => {});
+
+  if (canUseRemote() && supabase) {
+    const { error } = await supabase
+      .from('attendance')
+      .delete()
+      .or(`id.eq.${record.id},client_sync_id.eq.${record.client_sync_id}`);
+    if (error) {
+      throw new Error(error.message || 'Failed to remove attendance entry from server.');
+    }
+  }
+}
+
+export async function fetchTodayAttendance(
+  section: SectionFilter,
+  gymDayKey = getGymDayKey()
+): Promise<AttendanceRecord[]> {
+  const window = getGymDayWindow(gymDayKey);
+
   if (canUseRemote() && supabase) {
     let q = supabase
       .from('attendance')
       .select(`${ATTENDANCE_COLUMNS}, members(full_name, member_code)`)
-      .eq('check_in_date', dateISO)
+      .gte('checked_in_at', window.startISO)
+      .lte('checked_in_at', window.endISO)
       .order('checked_in_at', { ascending: false });
     if (section !== 'all') q = q.eq('section', section);
     const { data } = await q;
@@ -1095,9 +1134,14 @@ export async function fetchTodayAttendance(section: SectionFilter, dateISO = tod
     }
   }
 
-  const local = await db.attendance.where('check_in_date').equals(dateISO).toArray();
-  return local
-    .filter((a) => section === 'all' || a.section === section)
+  const allLocal = await db.attendance.toArray();
+  return allLocal
+    .filter(
+      (a) =>
+        (section === 'all' || a.section === section) &&
+        a.checked_in_at >= window.startISO &&
+        a.checked_in_at <= window.endISO
+    )
     .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at));
 }
 
@@ -1662,13 +1706,14 @@ async function fetchLiveMembersForStats(
 }
 
 export async function fetchDashboardStats(section: SectionFilter): Promise<DashboardStats> {
+  const gymDay = getGymDayKey();
   const today = todayISO();
   const monthStart = `${today.slice(0, 7)}-01`;
-  const trendStart = addDaysISO(today, -13);
+  const trendStart = addDaysISO(gymDay, -13);
 
   const [members, todayAtt, recentAtt, payments, posSales, products, lockers] = await Promise.all([
     fetchLiveMembersForStats(section),
-    fetchTodayAttendance(section, today),
+    fetchTodayAttendance(section, gymDay),
     fetchRecentAttendanceForTrend(section, trendStart),
     fetchRecentPayments(section, 500),
     fetchPosSales(section, 500),

@@ -10,6 +10,7 @@ export interface SyncResult {
 }
 
 let isFlushing = false;
+let rerunFlushRequested = false;
 
 /**
  * Adds a mutation to the persistent Dexie sync queue with a unique UUID client_sync_id
@@ -42,46 +43,51 @@ export async function flushSyncQueue(): Promise<SyncResult> {
   }
 
   if (isFlushing) {
+    rerunFlushRequested = true;
     const pendingRemaining = await db.syncQueue.where('status').anyOf(['pending', 'failed']).count();
     return { synced: 0, failed: 0, pendingRemaining };
   }
 
   isFlushing = true;
+  rerunFlushRequested = false;
   let synced = 0;
   let failed = 0;
 
   try {
-    const items = await db.syncQueue
-      .where('status')
-      .anyOf(['pending', 'failed'])
-      .sortBy('created_at');
+    do {
+      rerunFlushRequested = false;
+      const items = await db.syncQueue
+        .where('status')
+        .anyOf(['pending', 'failed'])
+        .sortBy('created_at');
 
-    for (const item of items) {
-      try {
-        await pushQueueItemToSupabase(item);
-        await db.syncQueue.update(item.id!, {
-          status: 'synced',
-          last_error: null,
-          synced_at: new Date().toISOString(),
-        });
+      for (const item of items) {
+        try {
+          await pushQueueItemToSupabase(item);
+          await db.syncQueue.update(item.id!, {
+            status: 'synced',
+            last_error: null,
+            synced_at: new Date().toISOString(),
+          });
 
-        if (item.entity === 'attendance') {
-          const attId = String(item.payload.id || '');
-          if (attId) {
-            await db.attendance.update(attId, { synced: true });
+          if (item.entity === 'attendance') {
+            const attId = String(item.payload.id || '');
+            if (attId) {
+              await db.attendance.update(attId, { synced: true });
+            }
           }
+          synced++;
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Sync failed';
+          await db.syncQueue.update(item.id!, {
+            status: 'failed',
+            retries: (item.retries || 0) + 1,
+            last_error: message,
+          });
+          failed++;
         }
-        synced++;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Sync failed';
-        await db.syncQueue.update(item.id!, {
-          status: 'failed',
-          retries: (item.retries || 0) + 1,
-          last_error: message,
-        });
-        failed++;
       }
-    }
+    } while (rerunFlushRequested && navigator.onLine);
 
     // Prune synced items older than 24h
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();

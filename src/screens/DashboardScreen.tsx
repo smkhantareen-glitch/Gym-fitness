@@ -22,7 +22,13 @@ const SectionBreakdownChart = lazy(() =>
 );
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { formatCurrency, formatDateShort, normalizeCurrencySymbol } from '@/lib/dateUtils';
+import {
+  formatCurrency,
+  formatDateShort,
+  getGymDayKey,
+  getGymDayWindow,
+  normalizeCurrencySymbol,
+} from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import { fetchDashboardStats, type DashboardStats } from '@/services/dataService';
 
@@ -45,8 +51,20 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
   const { branding } = useBranding();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [gymDay, setGymDay] = useState<string>(() => getGymDayKey());
 
   const cur = normalizeCurrencySymbol(branding.currency_symbol);
+
+  // Automatic 5:00 AM PKT Gym Day rollover refresh for Today's Check-Ins KPI
+  useEffect(() => {
+    const win = getGymDayWindow(gymDay);
+    const delay = Math.min(win.nextRolloverMs + 1500, 2_147_483_000);
+    const timer = window.setTimeout(() => {
+      const nextDay = getGymDayKey();
+      if (nextDay !== gymDay) setGymDay(nextDay);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [gymDay]);
 
   useEffect(() => {
     let mounted = true;
@@ -60,7 +78,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
     return () => {
       mounted = false;
     };
-  }, [activeSection]);
+  }, [activeSection, gymDay]);
 
   if (loading || !stats) {
     return (
@@ -99,7 +117,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <KpiCard
           title="Today's Check-Ins"
           value={stats.todayCheckins.toLocaleString()}
-          subtitle="Instant offline-ready front desk"
+          subtitle="Resets daily at 5:00 AM PKT"
           icon={UserCheck}
           accent="text-emerald-500 bg-emerald-500/12 border border-emerald-500/20"
           delayMs={50}

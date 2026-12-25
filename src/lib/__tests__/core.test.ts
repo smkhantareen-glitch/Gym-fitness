@@ -5,6 +5,8 @@ import {
   computeUnfreezeExtension,
   diffDaysISO,
   formatCurrency,
+  getGymDayKey,
+  getGymDayWindow,
   getMemberEffectiveStatus,
   isMemberCheckInBlocked,
   isPermanentDeleteConfirmed,
@@ -113,6 +115,28 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
     expect(formatCurrency(-4200, 'Rs. PKR')).toBe('-Rs. 4,200');
     expect(formatCurrency(-12.5, '$')).toBe('-$ 12.50');
     expect(formatCurrency(-0, 'Rs.')).toBe('Rs. 0');
+  });
+
+  it('rolls over Gym Day accurately at 5:00 AM Asia/Karachi (PKT, UTC+5)', () => {
+    // 2026-12-25 04:59:59 PKT === 2026-12-24T23:59:59.000Z -> still Dec 24 Gym Day
+    const beforeRollover = new Date('2026-12-24T23:59:59.000Z');
+    expect(getGymDayKey(beforeRollover)).toBe('2026-12-24');
+
+    // 2026-12-25 05:00:00 PKT === 2026-12-25T00:00:00.000Z -> flips to Dec 25 Gym Day
+    const atRollover = new Date('2026-12-25T00:00:00.000Z');
+    expect(getGymDayKey(atRollover)).toBe('2026-12-25');
+
+    // Late-night workout: 2026-12-26 02:30:00 PKT === 2026-12-25T21:30:00.000Z -> still Dec 25 Gym Day
+    const lateNight = new Date('2026-12-25T21:30:00.000Z');
+    expect(getGymDayKey(lateNight)).toBe('2026-12-25');
+
+    // Window bounds for Dec 25 Gym Day: 5:00 AM PKT Dec 25 -> 4:59:59.999 AM PKT Dec 26
+    const oneMinBeforeRollover = new Date('2026-12-25T23:59:00.000Z'); // Dec 26 04:59:00 PKT
+    const win = getGymDayWindow('2026-12-25', oneMinBeforeRollover);
+    expect(win.gymDayKey).toBe('2026-12-25');
+    expect(win.startISO).toBe('2026-12-25T00:00:00.000Z');
+    expect(win.endISO).toBe('2026-12-25T23:59:59.999Z');
+    expect(win.nextRolloverMs).toBe(60_000);
   });
 });
 
