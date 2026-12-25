@@ -9,6 +9,7 @@ import {
   formatCurrency,
   generateMemberCode,
   normalizeCurrencySymbol,
+  parseCleanNumberInput,
   todayISO,
 } from '@/lib/dateUtils';
 import type { CompressedPhotoResult } from '@/lib/imageCompression';
@@ -398,10 +399,17 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={0}
-                  value={totalFee}
-                  onChange={(e) => setTotalFee(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900"
+                  placeholder="0"
+                  value={totalFee === 0 ? '' : totalFee}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => {
+                    const { display, numeric } = parseCleanNumberInput(e.target.value);
+                    e.currentTarget.value = display;
+                    setTotalFee(numeric);
+                  }}
+                  className="tnum w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
               <div>
@@ -410,10 +418,17 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={0}
-                  value={paidAmount}
-                  onChange={(e) => setPaidAmount(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900"
+                  placeholder="0"
+                  value={paidAmount === 0 ? '' : paidAmount}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => {
+                    const { display, numeric } = parseCleanNumberInput(e.target.value);
+                    e.currentTarget.value = display;
+                    setPaidAmount(numeric);
+                  }}
+                  className="tnum w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
               <div>

@@ -9,6 +9,7 @@ import {
   formatCurrency,
   formatDateShort,
   normalizeCurrencySymbol,
+  parseCleanNumberInput,
   todayISO,
   uuidv4,
 } from '@/lib/dateUtils';
@@ -422,9 +423,16 @@ export const LockersScreen: React.FC = () => {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
-                    value={editFee}
-                    onChange={(e) => setEditFee(Number(e.target.value))}
+                    placeholder="0"
+                    value={editFee === 0 ? '' : editFee}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
+                      const { display, numeric } = parseCleanNumberInput(e.target.value);
+                      e.currentTarget.value = display;
+                      setEditFee(numeric);
+                    }}
                     className="tnum hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
                   />
                 </div>

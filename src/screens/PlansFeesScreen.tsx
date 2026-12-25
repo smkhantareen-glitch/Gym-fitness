@@ -9,6 +9,7 @@ import {
   formatDateShort,
   formatTimeShort,
   normalizeCurrencySymbol,
+  parseCleanNumberInput,
 } from '@/lib/dateUtils';
 import type { NavTab } from '@/screens/DashboardScreen';
 import { deletePlan, fetchPlans, fetchRecentPayments, savePlan } from '@/services/dataService';
@@ -225,9 +226,16 @@ export const PlansFeesScreen: React.FC<PlansFeesScreenProps> = ({ onNavigate }) 
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={0}
-                  value={price}
-                  onChange={(e) => setPrice(Number(e.target.value))}
+                  placeholder="0"
+                  value={price === 0 ? '' : price}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => {
+                    const { display, numeric } = parseCleanNumberInput(e.target.value);
+                    e.currentTarget.value = display;
+                    setPrice(numeric);
+                  }}
                   className="tnum hairline-border w-full rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
                 />
               </div>
@@ -237,9 +245,16 @@ export const PlansFeesScreen: React.FC<PlansFeesScreenProps> = ({ onNavigate }) 
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={0}
-                  value={admissionFee}
-                  onChange={(e) => setAdmissionFee(Number(e.target.value))}
+                  placeholder="0"
+                  value={admissionFee === 0 ? '' : admissionFee}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => {
+                    const { display, numeric } = parseCleanNumberInput(e.target.value);
+                    e.currentTarget.value = display;
+                    setAdmissionFee(numeric);
+                  }}
                   className="tnum hairline-border w-full rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
                 />
               </div>
@@ -250,9 +265,16 @@ export const PlansFeesScreen: React.FC<PlansFeesScreenProps> = ({ onNavigate }) 
                 <div className="flex gap-2">
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
-                    value={ptAddonFee}
-                    onChange={(e) => setPtAddonFee(Number(e.target.value))}
+                    placeholder="0"
+                    value={ptAddonFee === 0 ? '' : ptAddonFee}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
+                      const { display, numeric } = parseCleanNumberInput(e.target.value);
+                      e.currentTarget.value = display;
+                      setPtAddonFee(numeric);
+                    }}
                     className="tnum hairline-border w-full rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
                   />
                   <button

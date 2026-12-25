@@ -13,6 +13,7 @@ import {
   isMemberCheckInBlocked,
   isPermanentDeleteConfirmed,
   normalizeCurrencySymbol,
+  parseCleanNumberInput,
 } from '@/lib/dateUtils';
 import {
   buildExpiringTomorrowWhatsAppMessage,
@@ -123,6 +124,15 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
     expect(formatCurrency(-4200, 'Rs. PKR')).toBe('-Rs. 4,200');
     expect(formatCurrency(-12.5, '$')).toBe('-$ 12.50');
     expect(formatCurrency(-0, 'Rs.')).toBe('Rs. 0');
+  });
+
+  it('strips leading zeros cleanly from numeric fee/amount inputs', () => {
+    expect(parseCleanNumberInput('01000')).toEqual({ display: '1000', numeric: 1000 });
+    expect(parseCleanNumberInput('000450')).toEqual({ display: '450', numeric: 450 });
+    expect(parseCleanNumberInput('0')).toEqual({ display: '0', numeric: 0 });
+    expect(parseCleanNumberInput('')).toEqual({ display: '', numeric: 0 });
+    expect(parseCleanNumberInput('0.5')).toEqual({ display: '0.5', numeric: 0.5 });
+    expect(parseCleanNumberInput('-10')).toEqual({ display: '', numeric: 0 });
   });
 
   it('rolls over Gym Day accurately at 5:00 AM Asia/Karachi (PKT, UTC+5)', () => {

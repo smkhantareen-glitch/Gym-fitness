@@ -20,6 +20,7 @@ import {
   formatCurrency,
   formatDateShort,
   normalizeCurrencySymbol,
+  parseCleanNumberInput,
   todayISO,
 } from '@/lib/dateUtils';
 import { sanitizeSpreadsheetRow } from '@/lib/spreadsheet';
@@ -288,11 +289,17 @@ export const ExpensesProfitLossScreen: React.FC = () => {
           />
           <input
             type="number"
+            inputMode="numeric"
             required
             min={1}
             placeholder={`Amount (${cur})`}
-            value={amount || ''}
-            onChange={(e) => setAmount(Number(e.target.value))}
+            value={amount === 0 ? '' : amount}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => {
+              const { display, numeric } = parseCleanNumberInput(e.target.value);
+              e.currentTarget.value = display;
+              setAmount(numeric);
+            }}
             className="tnum hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
           />
           <input

@@ -243,3 +243,18 @@ export function generateMemberCode(section: Section, seqHint?: number): string {
 export function normalizePhone(phone: string): string {
   return phone.replace(/[^\d+]/g, '').trim();
 }
+
+/**
+ * Strips leading zeros from numeric input strings (e.g. "01000" -> "1000", "0.5" -> "0.5")
+ * while cleanly allowing empty string -> 0 for calculations.
+ */
+export function parseCleanNumberInput(raw: string): { display: string; numeric: number } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { display: '', numeric: 0 };
+  const cleaned = trimmed.replace(/^0+(?=\d)/, '');
+  const parsed = Number(cleaned);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { display: '', numeric: 0 };
+  }
+  return { display: cleaned, numeric: parsed };
+}

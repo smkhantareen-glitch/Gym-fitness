@@ -17,6 +17,7 @@ import {
   formatDateShort,
   formatTimeShort,
   normalizeCurrencySymbol,
+  parseCleanNumberInput,
 } from '@/lib/dateUtils';
 import {
   fetchPosSales,
@@ -254,26 +255,44 @@ export const PosSupplementsScreen: React.FC = () => {
               </select>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
                 placeholder={`Sale Price (${cur})`}
-                value={prodPrice}
-                onChange={(e) => setProdPrice(Number(e.target.value))}
+                value={prodPrice === 0 ? '' : prodPrice}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  const { display, numeric } = parseCleanNumberInput(e.target.value);
+                  e.currentTarget.value = display;
+                  setProdPrice(numeric);
+                }}
                 className="tnum hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
                 placeholder={`Cost Price (${cur})`}
-                value={prodCost}
-                onChange={(e) => setProdCost(Number(e.target.value))}
+                value={prodCost === 0 ? '' : prodCost}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  const { display, numeric } = parseCleanNumberInput(e.target.value);
+                  e.currentTarget.value = display;
+                  setProdCost(numeric);
+                }}
                 className="tnum hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
                 placeholder="Opening Stock"
-                value={prodStock}
-                onChange={(e) => setProdStock(Number(e.target.value))}
+                value={prodStock === 0 ? '' : prodStock}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  const { display, numeric } = parseCleanNumberInput(e.target.value);
+                  e.currentTarget.value = display;
+                  setProdStock(numeric);
+                }}
                 className="tnum hairline-border rounded-xl bg-white px-2.5 py-2 text-xs dark:bg-[#18181B]"
               />
               <button
@@ -482,10 +501,16 @@ export const PosSupplementsScreen: React.FC = () => {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     value={discount === 0 ? '' : discount}
-                    onChange={(e) => setDiscount(Number(e.target.value) || 0)}
-                    placeholder={`Discount (${cur})`}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
+                      const { display, numeric } = parseCleanNumberInput(e.target.value);
+                      e.currentTarget.value = display;
+                      setDiscount(numeric);
+                    }}
+                    placeholder="0"
                     aria-label={`Discount (${cur})`}
                     className="tnum hairline-border w-full rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-[#18181B]"
                   />

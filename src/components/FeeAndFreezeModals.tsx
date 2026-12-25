@@ -8,6 +8,7 @@ import {
   formatCurrency,
   formatDateShort,
   normalizeCurrencySymbol,
+  parseCleanNumberInput,
   todayISO,
 } from '@/lib/dateUtils';
 import {
@@ -253,14 +254,18 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
-                value={discount}
+                placeholder="0"
+                value={discount === 0 ? '' : discount}
+                onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => {
-                  const d = Number(e.target.value) || 0;
-                  setDiscount(d);
-                  syncAmountPaid(mode, selectedPlan, includeAdmission, includePt, d);
+                  const { display, numeric } = parseCleanNumberInput(e.target.value);
+                  e.currentTarget.value = display;
+                  setDiscount(numeric);
+                  syncAmountPaid(mode, selectedPlan, includeAdmission, includePt, numeric);
                 }}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className="tnum w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
             <div>
@@ -287,11 +292,17 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
-                required
-                value={amountPaid}
-                onChange={(e) => setAmountPaid(Number(e.target.value) || 0)}
-                className="w-full rounded-xl border border-emerald-500/50 bg-emerald-500/5 px-3 py-2 text-sm font-bold text-emerald-700 dark:text-emerald-300"
+                placeholder="0"
+                value={amountPaid === 0 ? '' : amountPaid}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  const { display, numeric } = parseCleanNumberInput(e.target.value);
+                  e.currentTarget.value = display;
+                  setAmountPaid(numeric);
+                }}
+                className="tnum w-full rounded-xl border border-emerald-500/50 bg-emerald-500/5 px-3 py-2 text-sm font-bold text-emerald-700 dark:text-emerald-300"
               />
             </div>
             <div>
