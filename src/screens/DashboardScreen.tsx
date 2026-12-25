@@ -189,7 +189,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
               Fast Check-In
             </div>
             <div className="truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-              Instant offline search
+              Quick attendance
             </div>
           </div>
         </button>
@@ -208,7 +208,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
               Plans &amp; Fees
             </div>
             <div className="truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-              Renewals &amp; receipts
+              Packages &amp; dues
             </div>
           </div>
         </button>
@@ -247,7 +247,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           </div>
           <div className="min-w-0">
             <div className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
-              Supplements POS
+              Supplements &amp; Shop
             </div>
             <div className="tnum truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
               {stats.totalProducts === 0

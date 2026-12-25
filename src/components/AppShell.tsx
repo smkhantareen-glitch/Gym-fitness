@@ -47,7 +47,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'members', label: 'Members', icon: Users },
   { id: 'plans', label: 'Plans & Fees', icon: CreditCard },
   { id: 'lockers', label: 'Lockers', icon: KeyRound },
-  { id: 'pos', label: 'Supplements POS', icon: ShoppingBag },
+  { id: 'pos', label: 'Supplements & Shop', icon: ShoppingBag },
   { id: 'expenses', label: 'Expenses & P&L', icon: BarChart3, ownerOnly: true },
   { id: 'branding', label: 'Branding Settings', icon: Palette, ownerOnly: true },
 ];
@@ -367,16 +367,20 @@ const SidebarContent: React.FC<{
   return (
     <>
       <div className="hairline-b flex shrink-0 items-center gap-3 px-5 py-4">
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs"
-          style={{ backgroundColor: accentColor, color: accentFg }}
-        >
+        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border-0 bg-transparent p-0">
           <SecureImage
             src={branding.logo_url}
             alt={branding.gym_name}
-            className="h-7 w-7 rounded-lg object-contain"
+            className="h-full w-full object-cover"
             eager
-            fallback={<Dumbbell className="h-5 w-5" />}
+            fallback={
+              <div
+                className="flex h-full w-full items-center justify-center rounded-full"
+                style={{ backgroundColor: accentColor, color: accentFg }}
+              >
+                <Dumbbell className="h-5 w-5" />
+              </div>
+            }
           />
         </div>
         <div className="min-w-0">

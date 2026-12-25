@@ -32,16 +32,20 @@ export const LoginScreen: React.FC = () => {
       <div className="surface-card motion-modal w-full max-w-md space-y-6 rounded-3xl p-7 shadow-2xl">
         {/* Brand Logo */}
         <div className="text-center">
-          <div
-            className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg"
-            style={{ backgroundColor: accentColor, color: accentFg }}
-          >
+          <div className="mx-auto mb-3.5 h-14 w-14 overflow-hidden rounded-full border-0 bg-transparent p-0">
             <SecureImage
               src={branding.logo_url}
               alt={branding.gym_name}
               eager
-              className="h-10 w-10 rounded-xl object-contain"
-              fallback={<Dumbbell className="h-7 w-7" />}
+              className="h-full w-full object-cover"
+              fallback={
+                <div
+                  className="flex h-full w-full items-center justify-center rounded-full shadow-lg"
+                  style={{ backgroundColor: accentColor, color: accentFg }}
+                >
+                  <Dumbbell className="h-7 w-7" />
+                </div>
+              }
             />
           </div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
