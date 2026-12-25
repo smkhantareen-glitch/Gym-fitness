@@ -4,8 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
 
-const isElectron = process.env.ELECTRON === 'true';
-const basePath = isElectron ? './' : '/Gym-fitness/';
+const isNativeBundle = process.env.ELECTRON === 'true' || process.env.CAPACITOR === 'true';
+const basePath = isNativeBundle ? './' : '/Gym-fitness/';
 
 export default defineConfig({
   base: basePath,
@@ -15,7 +15,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      disable: isElectron,
+      disable: isNativeBundle,
       includeAssets: ['favicon.svg', 'icon-192.svg', 'icon-512.svg'],
       manifest: {
         id: '/Gym-fitness/',

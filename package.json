@@ -14,9 +14,10 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "cap:add:android": "npx cap add android",
-    "cap:sync": "npm run build && npx cap sync android",
-    "cap:open:android": "npx cap open android"
+    "cap:add:android": "bun x cap add android",
+    "cap:build:web": "tsc --noEmit && node scripts/build-capacitor-web.mjs",
+    "cap:sync": "tsc --noEmit && node scripts/build-capacitor-web.mjs && bun x cap sync android",
+    "cap:open:android": "bun x cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.1",

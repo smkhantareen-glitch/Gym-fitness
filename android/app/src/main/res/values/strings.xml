@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Yahya Fitness</string>
+    <string name="title_activity_main">Yahya Fitness</string>
+    <string name="package_name">com.yahyafitness.app</string>
+    <string name="custom_url_scheme">com.yahyafitness.app</string>
+</resources>
