@@ -23,6 +23,7 @@ import {
   normalizeWhatsAppPhone,
 } from '@/lib/whatsapp';
 import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
+import { toFriendlyAuthError } from '@/lib/platform';
 import {
   cleanFatherName,
   cleanOptionalPhone,
@@ -326,5 +327,27 @@ describe('Bulk Excel Import Parsers (Pakistani Dates, Placeholders & Optional Ph
 
     expect(isSpreadsheetRowEmpty({ id: '', name: '   ', phone: null })).toBe(true);
     expect(isSpreadsheetRowEmpty({ id: 'GYM-1', name: '' })).toBe(false);
+  });
+});
+
+describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
+  it('maps raw auth errors to clean user-facing copy without technical jargon', () => {
+    const cases = [
+      toFriendlyAuthError(new Error('Invalid login credentials')),
+      toFriendlyAuthError(new Error('over_email_send_rate_limit')),
+      toFriendlyAuthError(new Error('Access denied')),
+      toFriendlyAuthError(new Error('Unsupported provider: provider is not enabled')),
+      toFriendlyAuthError(new Error('Failed to fetch')),
+    ];
+
+    for (const msg of cases) {
+      expect(msg.toLowerCase()).not.toContain('supabase');
+      expect(msg.toLowerCase()).not.toContain('oauth');
+      expect(msg.toLowerCase()).not.toContain('rls');
+      expect(msg.toLowerCase()).not.toContain('token');
+    }
+    expect(cases[2]).toBe(
+      'Access denied. Only authorized staff and owner accounts can sign in.'
+    );
   });
 });

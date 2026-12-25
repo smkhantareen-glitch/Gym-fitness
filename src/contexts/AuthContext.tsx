@@ -1,9 +1,14 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   clearSignedPhotoCache,
   isSupabaseConfigured,
   supabase,
 } from '@/lib/supabase';
+import {
+  getPasswordResetRedirectUrl,
+  isStandardWebPlatform,
+  toFriendlyAuthError,
+} from '@/lib/platform';
 import {
   clearAllOfflineData,
   countUnsyncedActions,
@@ -14,6 +19,8 @@ import type { Section, SectionFilter, UserProfile } from '@/types/database';
 
 const LOCAL_SESSION_KEY = 'irondojo_local_demo_profile';
 const LAST_AUTH_UID_KEY = 'irondojo_last_auth_uid';
+const ACCESS_DENIED_MESSAGE =
+  'Access denied. Only authorized staff and owner accounts can sign in.';
 
 export const DEMO_PROFILES: Record<string, UserProfile> = {
   owner: {
@@ -50,6 +57,22 @@ export const DEMO_PROFILES: Record<string, UserProfile> = {
   },
 };
 
+function hasRecoveryUrlHint(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash || '';
+  const search = window.location.search || '';
+  return /(?:^|[#&?])type=recovery(?:&|$)/i.test(hash) || /(?:^|[?&])type=recovery(?:&|$)/i.test(search);
+}
+
+function cleanAuthUrlParams(): void {
+  if (typeof window === 'undefined') return;
+  const hasAuthHash = /access_token=|refresh_token=|type=recovery|error=/i.test(window.location.hash || '');
+  const hasAuthQuery = /(?:^|[?&])(code|error|error_description|type)=/i.test(window.location.search || '');
+  if (hasAuthHash || hasAuthQuery) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+}
+
 /**
  * Ensures cached offline IndexedDB tables never leak across different authenticated users
  * on a shared reception computer/tablet.
@@ -63,15 +86,33 @@ async function ensureIsolatedUserCache(nextUserId: string): Promise<void> {
   localStorage.setItem(LAST_AUTH_UID_KEY, nextUserId);
 }
 
+async function purgeUnauthorizedSession(): Promise<void> {
+  if (supabase) {
+    await supabase.auth.signOut().catch(() => {});
+  }
+  await clearAllOfflineData().catch(() => {});
+  clearSignedPhotoCache();
+  localStorage.removeItem(LOCAL_SESSION_KEY);
+  localStorage.removeItem(LAST_AUTH_UID_KEY);
+  cleanAuthUrlParams();
+}
+
 interface AuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
   isDemoMode: boolean;
   isOwner: boolean;
+  isPasswordRecovery: boolean;
+  authNotice: string | null;
+  clearAuthNotice: () => void;
   activeSection: SectionFilter;
   setActiveSection: (sec: SectionFilter) => void;
   writableSection: Section;
   signInWithPassword: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  completePasswordReset: (newPassword: string) => Promise<void>;
+  cancelPasswordRecovery: () => Promise<void>;
   signInDemo: (preset: keyof typeof DEMO_PROFILES) => Promise<void>;
   signOut: (options?: { force?: boolean }) => Promise<boolean>;
 }
@@ -82,9 +123,64 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [ownerSection, setOwnerSection] = useState<SectionFilter>('all');
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => hasRecoveryUrlHint());
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
 
   useEffect(() => {
     let active = true;
+    let recoveryActive = hasRecoveryUrlHint();
+
+    async function loadRemoteProfile(userId: string, email: string) {
+      if (!supabase) return;
+
+      // Never auto-enter the dashboard while the user is resetting their password
+      if (recoveryActive) {
+        if (active) {
+          setProfile(null);
+          setIsPasswordRecovery(true);
+        }
+        return;
+      }
+
+      await ensureIsolatedUserCache(userId);
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, email, full_name, role, assigned_section, is_active')
+        .eq('id', userId)
+        .maybeSingle();
+
+      // Strict whitelist enforcement: user MUST have an active profile row
+      if (error || !data || data.is_active !== true) {
+        await purgeUnauthorizedSession();
+        if (active) {
+          setProfile(null);
+          setAuthNotice(ACCESS_DENIED_MESSAGE);
+        }
+        return;
+      }
+
+      const userProfile: UserProfile = {
+        id: data.id,
+        email: data.email || email,
+        full_name: data.full_name || email,
+        role: data.role,
+        assigned_section: data.assigned_section,
+        is_active: data.is_active,
+      };
+      cleanAuthUrlParams();
+
+      if (active) {
+        setAuthNotice(null);
+        setProfile(userProfile);
+      }
+
+      const secScope: SectionFilter =
+        userProfile.role === 'owner' ? 'all' : (userProfile.assigned_section ?? 'gym');
+      void flushSyncQueue().then(() => syncRemoteCacheToDexie(secScope));
+    }
 
     async function init() {
       if (!isSupabaseConfigured || !supabase) {
@@ -111,47 +207,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (active) setLoading(false);
     }
 
-    async function loadRemoteProfile(userId: string, email: string) {
-      if (!supabase) return;
-      await ensureIsolatedUserCache(userId);
-
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, email, full_name, role, assigned_section, is_active')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (error || !data || !data.is_active) {
-        console.error('Failed to load active profile from Supabase:', error?.message);
-        setProfile(null);
-        return;
-      }
-
-      const userProfile: UserProfile = {
-        id: data.id,
-        email: data.email || email,
-        full_name: data.full_name || email,
-        role: data.role,
-        assigned_section: data.assigned_section,
-        is_active: data.is_active,
-      };
-      setProfile(userProfile);
-
-      const secScope: SectionFilter =
-        userProfile.role === 'owner' ? 'all' : (userProfile.assigned_section ?? 'gym');
-      void flushSyncQueue().then(() => syncRemoteCacheToDexie(secScope));
-    }
-
     void init();
 
     if (!isSupabaseConfigured || !supabase) return;
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        recoveryActive = true;
+        if (active) {
+          setAuthNotice(null);
+          setProfile(null);
+          setIsPasswordRecovery(true);
+          setLoading(false);
+        }
+        return;
+      }
+
+      if (event === 'SIGNED_OUT') {
+        recoveryActive = false;
+        if (active) {
+          setIsPasswordRecovery(false);
+          setProfile(null);
+        }
+        return;
+      }
+
       if (session?.user) {
         void loadRemoteProfile(session.user.id, session.user.email || '');
-      } else {
+      } else if (active) {
         setProfile(null);
       }
     });
@@ -179,14 +264,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const writableSection: Section = activeSection === 'all' ? 'gym' : activeSection;
 
   const signInWithPassword = async (email: string, password: string) => {
+    setAuthNotice(null);
     if (!isSupabaseConfigured || !supabase) {
-      throw new Error(
-        'Supabase environment variables (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are not configured. Use Local Preview Login below or configure .env.'
-      );
+      throw new Error('Sign-in is currently unavailable. Please use Local Preview below.');
     }
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    if (!data.user) throw new Error('Authentication succeeded without a user record');
+    if (error) {
+      throw new Error(toFriendlyAuthError(error));
+    }
+    if (!data.user) {
+      throw new Error('Unable to sign in right now. Please try again.');
+    }
 
     // Wipe previous user's IndexedDB cache immediately if switching accounts
     await ensureIsolatedUserCache(data.user.id);
@@ -197,19 +285,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .eq('id', data.user.id)
       .maybeSingle();
 
-    if (profErr || !prof) {
-      await supabase.auth.signOut();
-      await clearAllOfflineData();
-      localStorage.removeItem(LAST_AUTH_UID_KEY);
-      throw new Error(
-        'No staff/owner profile found for this account. Ask the Owner to add your profile row in Supabase.'
-      );
-    }
-    if (!prof.is_active) {
-      await supabase.auth.signOut();
-      await clearAllOfflineData();
-      localStorage.removeItem(LAST_AUTH_UID_KEY);
-      throw new Error('This staff account is deactivated.');
+    if (profErr || !prof || prof.is_active !== true) {
+      await purgeUnauthorizedSession();
+      throw new Error(ACCESS_DENIED_MESSAGE);
     }
 
     setProfile(prof as UserProfile);
@@ -218,7 +296,70 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void syncRemoteCacheToDexie(scope);
   };
 
+  const signInWithGoogle = async () => {
+    setAuthNotice(null);
+    if (!isStandardWebPlatform()) {
+      throw new Error('Google sign-in is only available in a web browser.');
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Sign-in is currently unavailable right now. Please try again.');
+    }
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo },
+    });
+    if (error) {
+      throw new Error(toFriendlyAuthError(error, 'Unable to open Google sign-in right now.'));
+    }
+  };
+
+  const requestPasswordReset = async (email: string) => {
+    setAuthNotice(null);
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Password reset is unavailable in offline preview mode.');
+    }
+    const redirectTo = getPasswordResetRedirectUrl();
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    if (error) {
+      throw new Error(
+        toFriendlyAuthError(error, 'Unable to send the reset email right now. Please try again.')
+      );
+    }
+  };
+
+  const completePasswordReset = async (newPassword: string) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Password update is unavailable right now.');
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw new Error(
+        toFriendlyAuthError(error, 'Unable to update your password. Please request a new reset link.')
+      );
+    }
+
+    // End the temporary recovery session cleanly so the user signs in fresh with their new password
+    await supabase.auth.signOut().catch(() => {});
+    await clearAllOfflineData().catch(() => {});
+    clearSignedPhotoCache();
+    localStorage.removeItem(LAST_AUTH_UID_KEY);
+    cleanAuthUrlParams();
+    setProfile(null);
+    setIsPasswordRecovery(false);
+  };
+
+  const cancelPasswordRecovery = async () => {
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    cleanAuthUrlParams();
+    setProfile(null);
+    setIsPasswordRecovery(false);
+  };
+
   const signInDemo = async (preset: keyof typeof DEMO_PROFILES) => {
+    setAuthNotice(null);
     const chosen = DEMO_PROFILES[preset];
     await ensureIsolatedUserCache(chosen.id);
     await seedDemoDatabaseIfEmpty();
@@ -245,6 +386,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem(LOCAL_SESSION_KEY);
     localStorage.removeItem(LAST_AUTH_UID_KEY);
     setOwnerSection('all');
+    setIsPasswordRecovery(false);
+    setAuthNotice(null);
     setProfile(null);
     return true;
   };
@@ -256,10 +399,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         isDemoMode: !isSupabaseConfigured,
         isOwner,
+        isPasswordRecovery,
+        authNotice,
+        clearAuthNotice,
         activeSection,
         setActiveSection,
         writableSection,
         signInWithPassword,
+        signInWithGoogle,
+        requestPasswordReset,
+        completePasswordReset,
+        cancelPasswordRecovery,
         signInDemo,
         signOut,
       }}

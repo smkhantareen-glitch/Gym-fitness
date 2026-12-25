@@ -44,7 +44,7 @@ const ScreenFallback: React.FC = () => (
 );
 
 const AuthenticatedApp: React.FC = () => {
-  const { profile, loading, isOwner } = useAuth();
+  const { profile, loading, isOwner, isPasswordRecovery } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [membersFilterRequest, setMembersFilterRequest] = useState<{
     filter: MemberStatusFilter;
@@ -73,7 +73,7 @@ const AuthenticatedApp: React.FC = () => {
     );
   }
 
-  if (!profile) {
+  if (!profile || isPasswordRecovery) {
     return <LoginScreen />;
   }
 
