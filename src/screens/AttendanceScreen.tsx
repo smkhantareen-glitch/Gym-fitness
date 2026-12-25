@@ -405,8 +405,13 @@ export const AttendanceScreen: React.FC = () => {
                         <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
                           {m.full_name}
                         </div>
-                        <div className="tnum truncate font-mono text-xs text-zinc-500 dark:text-[#A1A1AA]">
-                          {m.member_code} • {m.phone || 'No phone'}
+                        <div className="tnum mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
+                          <span className="font-mono">{m.member_code}</span>
+                          {m.phone ? (
+                            <span className="truncate font-mono">{m.phone}</span>
+                          ) : (
+                            <span className="text-amber-600/90 dark:text-amber-400/90">No phone</span>
+                          )}
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <SectionBadge section={m.section} />

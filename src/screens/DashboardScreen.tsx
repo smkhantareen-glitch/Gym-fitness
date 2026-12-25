@@ -108,7 +108,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <KpiCard
           title="Active Members"
           value={stats.activeMembers.toLocaleString()}
-          subtitle={`${stats.totalMembers} total • ${stats.dueSoonMembers} expiring in 7d`}
+          subtitle={`${stats.totalMembers} total, ${stats.dueSoonMembers} expiring in 7d`}
           icon={Users}
           accent="text-amber-500 bg-amber-500/12 border border-amber-500/20"
           delayMs={0}
@@ -135,7 +135,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         <KpiCard
           title="Pending Dues"
           value={formatCurrency(stats.totalDueAmount, cur)}
-          subtitle={`${stats.expiredMembers} expired • ${stats.frozenMembers} frozen`}
+          subtitle={`${stats.expiredMembers} expired, ${stats.frozenMembers} frozen`}
           icon={AlertTriangle}
           accent="text-red-500 bg-red-500/12 border border-red-500/20"
           delayMs={150}
@@ -200,7 +200,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
               {stats.totalLockers === 0
                 ? 'No lockers yet — add lockers'
                 : `${stats.availableLockers} available${
-                    stats.maintenanceLockers > 0 ? ` • ${stats.maintenanceLockers} maint.` : ''
+                    stats.maintenanceLockers > 0 ? `, ${stats.maintenanceLockers} maint.` : ''
                   }`}
             </div>
           </div>
@@ -223,7 +223,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
               {stats.totalProducts === 0
                 ? 'No products yet — add items'
                 : stats.lowStockCount > 0
-                  ? `${stats.lowStockCount} low stock • ${stats.totalProducts} items`
+                  ? `${stats.lowStockCount} low stock (${stats.totalProducts} items)`
                   : `${stats.totalProducts} items in stock`}
             </div>
           </div>
@@ -299,8 +299,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                       <SectionBadge section={m.section} />
                       <MemberStatusBadge member={m} />
                     </div>
-                    <div className="tnum mt-0.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
-                      {m.phone || 'No phone'} • Valid until {formatDateShort(m.end_date)}
+                    <div className="tnum mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
+                      <span>{m.phone || 'No phone'}</span>
+                      <span>Valid until {formatDateShort(m.end_date)}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">

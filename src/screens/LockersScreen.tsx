@@ -296,7 +296,7 @@ export const LockersScreen: React.FC = () => {
                     <div className="font-semibold">Maintenance</div>
                   ) : (
                     <div className="tnum font-semibold">
-                      Available • {formatCurrency(l.monthly_fee, cur)}/mo
+                      Available — {formatCurrency(l.monthly_fee, cur)}/mo
                     </div>
                   )}
                 </div>

@@ -179,7 +179,6 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
                 />
                 {SECTION_OPTIONS.map(([sec, label]) => {
                   const active = activeSection === sec;
-                  const dotColor = sec === 'all' ? undefined : SECTION_META[sec].colorHex;
                   return (
                     <button
                       key={sec}
@@ -187,19 +186,13 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
                       role="tab"
                       aria-selected={active}
                       onClick={() => setActiveSection(sec)}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-tight ${
+                      className={`relative z-10 inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-tight ${
                         active
                           ? ''
                           : 'text-zinc-600 hover:text-zinc-900 dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
                       }`}
                       style={active ? { color: accentFg } : undefined}
                     >
-                      {dotColor && !active && (
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: dotColor }}
-                        />
-                      )}
                       {label}
                     </button>
                   );
@@ -390,13 +383,8 @@ const SidebarContent: React.FC<{
           <div className="truncate text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
             {branding.gym_name}
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-            Gym
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-            Boxing
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Karate
+          <div className="truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+            Gym / Boxing / Karate
           </div>
         </div>
       </div>
@@ -440,10 +428,15 @@ const SidebarContent: React.FC<{
           <div className="truncate text-xs font-semibold text-zinc-900 dark:text-[#F4F4F5]">
             {profile?.full_name || profile?.email}
           </div>
-          <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-            {isOwner
-              ? 'Owner • All 3 Sections'
-              : `Staff • ${profile?.assigned_section?.toUpperCase() || ''} Only`}
+          <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+            <span className="truncate">
+              {isOwner
+                ? 'All Sections'
+                : `${profile?.assigned_section ? SECTION_META[profile.assigned_section].short : ''} Only`}
+            </span>
+            <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              {isOwner ? 'Owner' : 'Staff'}
+            </span>
           </div>
         </div>
         <button

@@ -379,8 +379,10 @@ export const MembersScreen: React.FC = () => {
               Showing {startIndex}–{endIndex} of{' '}
               <strong className="text-zinc-900 dark:text-[#F4F4F5]">
                 {totalCount.toLocaleString()}
-              </strong>{' '}
-              • {querySource === 'supabase' ? 'Live • 50/page' : 'Offline Cache • 50/page'}
+              </strong>
+              <span className="ml-2 text-zinc-400 dark:text-zinc-500">
+                ({querySource === 'supabase' ? 'Live' : 'Offline Cache'}, 50/page)
+              </span>
             </span>
           </div>
         </div>
@@ -580,12 +582,12 @@ export const MembersScreen: React.FC = () => {
                                 S/O {m.father_name}
                               </div>
                             )}
-                            <div className="tnum truncate font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-                              {m.member_code} •{' '}
+                            <div className="tnum mt-0.5 flex items-center gap-2 truncate text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                              <span className="shrink-0 font-mono">{m.member_code}</span>
                               {m.phone ? (
-                                m.phone
+                                <span className="truncate font-mono">{m.phone}</span>
                               ) : (
-                                <span className="font-sans text-amber-600 dark:text-amber-400">
+                                <span className="truncate font-sans text-amber-600/90 dark:text-amber-400/90">
                                   No phone
                                 </span>
                               )}

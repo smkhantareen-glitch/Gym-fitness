@@ -154,7 +154,7 @@ export const SectionBreakdownChart: React.FC<SectionChartProps> = ({ data, curre
             Section Breakdown
           </h3>
           <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
-            Gym • Boxing • Karate comparison
+            Gym / Boxing / Karate comparison
           </p>
         </div>
         <div className="hairline-border flex rounded-lg bg-zinc-100 p-0.5 text-[11px] font-semibold dark:bg-[#18181B]">

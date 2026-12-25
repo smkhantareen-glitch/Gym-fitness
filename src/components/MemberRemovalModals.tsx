@@ -82,8 +82,9 @@ export const SuspendMemberModal: React.FC<SuspendMemberModalProps> = ({
               </span>
               <SectionBadge section={member.section} />
             </div>
-            <div className="tnum mt-1 font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-              {member.member_code} • {member.phone || 'No phone'}
+            <div className="tnum mt-1 flex items-center gap-2 font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+              <span>{member.member_code}</span>
+              <span className="font-sans">{member.phone || 'No phone'}</span>
             </div>
           </div>
 
@@ -270,8 +271,9 @@ export const PermanentDeleteMemberModal: React.FC<PermanentDeleteMemberModalProp
                 </span>
                 <SectionBadge section={singleMember.section} />
               </div>
-              <div className="tnum mt-1 font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-                {singleMember.member_code} • {singleMember.phone || 'No phone'}
+              <div className="tnum mt-1 flex items-center gap-2 font-mono text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+                <span>{singleMember.member_code}</span>
+                <span className="font-sans">{singleMember.phone || 'No phone'}</span>
               </div>
             </div>
           ) : (

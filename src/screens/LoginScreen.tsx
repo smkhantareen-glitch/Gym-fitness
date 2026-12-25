@@ -47,18 +47,8 @@ export const LoginScreen: React.FC = () => {
           <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
             {branding.gym_name}
           </h1>
-          <div className="mt-1.5 flex items-center justify-center gap-2 text-xs text-zinc-500 dark:text-[#A1A1AA]">
-            <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Gym
-            </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> Boxing
-            </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Karate
-            </span>
+          <div className="mt-1.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
+            Gym / Boxing / Karate
           </div>
         </div>
 

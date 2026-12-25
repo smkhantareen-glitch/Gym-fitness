@@ -28,11 +28,10 @@ export const MemberStatusBadge: React.FC<{
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-medium tracking-tight ${
+      className={`inline-flex items-center rounded-full border font-medium tracking-tight ${
         size === 'md' ? 'px-2.5 py-0.5 text-xs' : 'px-2 py-0.5 text-[11px]'
       } ${styles}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {label}
     </span>
   );
@@ -49,9 +48,8 @@ export const SectionBadge: React.FC<{ section: Section | 'shared' }> = ({ sectio
   const meta = SECTION_META[section];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-tight ${meta.badgeClass}`}
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-tight ${meta.badgeClass}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.colorHex }} />
       {meta.short}
     </span>
   );
