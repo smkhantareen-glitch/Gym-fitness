@@ -432,7 +432,7 @@ export const PosSupplementsScreen: React.FC = () => {
                   Cart is empty
                 </div>
                 <p className="mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-                  Select products on the left to add them to checkout.
+                  Select products to add them to checkout.
                 </p>
               </div>
             ) : (

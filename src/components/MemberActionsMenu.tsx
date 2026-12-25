@@ -52,9 +52,10 @@ export const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
   const [coords, setCoords] = useState<{
     top: number;
     left: number;
+    maxHeight: number;
     flippedUp: boolean;
     ready: boolean;
-  }>({ top: 0, left: 0, flippedUp: false, ready: false });
+  }>({ top: 0, left: 0, maxHeight: 360, flippedUp: false, ready: false });
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -72,20 +73,31 @@ export const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
 
     const rect = trigger.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
-    const menuHeight = menuRect.height || 320;
+    const menuHeight = menu.scrollHeight || menuRect.height || 340;
     const menuWidth = menuRect.width || MENU_WIDTH;
 
-    const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN;
-    const spaceAbove = rect.top - VIEWPORT_MARGIN;
-    const shouldFlipUp = spaceBelow < menuHeight + TRIGGER_GAP && spaceAbove > spaceBelow;
+    // Never allow the dropdown to overlap the sticky top navigation bar
+    const headerEl = document.querySelector('header');
+    const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 64;
+    const safeTop = Math.max(VIEWPORT_MARGIN, Math.ceil(headerBottom) + 8);
 
-    const rawTop = shouldFlipUp
-      ? rect.top - menuHeight - TRIGGER_GAP
-      : rect.bottom + TRIGGER_GAP;
-    const top = Math.max(
-      VIEWPORT_MARGIN,
-      Math.min(rawTop, window.innerHeight - menuHeight - VIEWPORT_MARGIN)
-    );
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - TRIGGER_GAP - VIEWPORT_MARGIN);
+    const spaceAbove = Math.max(0, rect.top - TRIGGER_GAP - safeTop);
+
+    // Open downward by default on top rows; only flip upward when bottom space is tight
+    // AND there is clearly more room above (below the navbar) than below.
+    const shouldFlipUp = spaceBelow < Math.min(menuHeight, 260) && spaceAbove > spaceBelow;
+
+    let top: number;
+    let maxHeight: number;
+    if (shouldFlipUp) {
+      maxHeight = Math.max(160, spaceAbove);
+      const renderedHeight = Math.min(menuHeight, maxHeight);
+      top = Math.max(safeTop, rect.top - renderedHeight - TRIGGER_GAP);
+    } else {
+      top = Math.max(safeTop, rect.bottom + TRIGGER_GAP);
+      maxHeight = Math.max(160, window.innerHeight - top - VIEWPORT_MARGIN);
+    }
 
     const rawLeft = rect.right - menuWidth;
     const left = Math.max(
@@ -93,7 +105,7 @@ export const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
       Math.min(rawLeft, window.innerWidth - menuWidth - VIEWPORT_MARGIN)
     );
 
-    setCoords({ top, left, flippedUp: shouldFlipUp, ready: true });
+    setCoords({ top, left, maxHeight, flippedUp: shouldFlipUp, ready: true });
   }, []);
 
   useLayoutEffect(() => {
@@ -181,11 +193,12 @@ export const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
               top: coords.top,
               left: coords.left,
               width: MENU_WIDTH,
-              zIndex: 70,
+              maxHeight: coords.maxHeight,
+              zIndex: 45,
               visibility: coords.ready ? 'visible' : 'hidden',
               transformOrigin: coords.flippedUp ? 'bottom right' : 'top right',
             }}
-            className="rounded-xl border border-white/[0.11] bg-[#0D0D11]/98 p-1.5 text-[#F4F4F5] shadow-2xl shadow-black/60 ring-1 ring-black/40 backdrop-blur-md"
+            className="overflow-y-auto rounded-xl border border-white/[0.11] bg-[#0D0D11] p-1.5 text-[#F4F4F5] shadow-2xl shadow-black/60 ring-1 ring-black/40"
           >
             {/* Member Context Header */}
             <div className="mb-1 border-b border-white/[0.07] px-2.5 py-1.5">

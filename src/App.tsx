@@ -65,6 +65,13 @@ const AuthenticatedApp: React.FC = () => {
     }
   }, [isOwner, activeTab]);
 
+  // Reset viewport scroll position cleanly whenever switching main navigation tabs
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [activeTab]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#09090B] text-sm font-semibold tracking-tight text-[#A1A1AA]">

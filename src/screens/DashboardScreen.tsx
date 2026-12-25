@@ -346,7 +346,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                       <MemberStatusBadge member={m} />
                     </div>
                     <div className="tnum mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-zinc-500 dark:text-[#A1A1AA]">
-                      <span>{m.phone || 'No phone'}</span>
+                      {m.phone && <span>{m.phone}</span>}
                       <span>Valid until {formatDateShort(m.end_date)}</span>
                     </div>
                   </div>
@@ -378,8 +378,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                         Invalid Phone
                       </button>
                     ) : (
-                      <span className="rounded-lg border border-zinc-400/20 px-3 py-1.5 text-xs text-zinc-400">
-                        No Phone
+                      <span className="rounded-lg border border-zinc-300/60 px-2.5 py-1 text-xs text-zinc-400 dark:border-white/[0.08] dark:text-zinc-500">
+                        No phone
                       </span>
                     )}
                   </div>

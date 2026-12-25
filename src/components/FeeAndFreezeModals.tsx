@@ -4,9 +4,11 @@ import { ModalPortal } from '@/components/ModalPortal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 import {
+  computeMembershipRenewal,
   computeUnfreezeExtension,
   formatCurrency,
   formatDateShort,
+  getPktTodayISO,
   normalizeCurrencySymbol,
   parseCleanNumberInput,
   todayISO,
@@ -47,10 +49,20 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
   const [plans, setPlans] = useState<Plan[]>([]);
   const [mode, setMode] = useState<'renew' | 'due'>(member.due_amount > 0 ? 'due' : 'renew');
   const [selectedPlanId, setSelectedPlanId] = useState(member.current_plan_id || '');
+  const [customDurationDays, setCustomDurationDays] = useState(30);
+  const [customRenewalFee, setCustomRenewalFee] = useState(
+    member.monthly_fee && member.monthly_fee > 0 ? member.monthly_fee : 0
+  );
   const [includeAdmission, setIncludeAdmission] = useState(false);
   const [includePt, setIncludePt] = useState(member.has_pt_addon);
   const [discount, setDiscount] = useState(0);
-  const [amountPaid, setAmountPaid] = useState(member.due_amount > 0 ? member.due_amount : 0);
+  const [amountPaid, setAmountPaid] = useState(
+    member.due_amount > 0
+      ? member.due_amount
+      : member.monthly_fee && member.monthly_fee > 0
+        ? member.monthly_fee
+        : 0
+  );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -62,15 +74,26 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
       const initial = active.find((p) => p.id === member.current_plan_id) || active[0];
       if (initial) {
         setSelectedPlanId(initial.id);
+        setCustomDurationDays(initial.duration_days);
         if (mode === 'renew') {
           setAmountPaid(initial.price + (member.has_pt_addon ? initial.pt_addon_fee : 0));
         }
+      } else {
+        setSelectedPlanId('');
       }
     });
   }, [member.section]);
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) || null;
-  const planFee = mode === 'renew' ? selectedPlan?.price ?? 0 : 0;
+  const effectiveDuration = selectedPlan ? selectedPlan.duration_days : Math.max(1, customDurationDays || 30);
+  const planFee =
+    mode === 'renew'
+      ? selectedPlan
+        ? selectedPlan.price
+        : customRenewalFee > 0
+          ? customRenewalFee
+          : amountPaid
+      : 0;
   const admFee = mode === 'renew' && includeAdmission ? selectedPlan?.admission_fee ?? 0 : 0;
   const ptFee = mode === 'renew' && includePt ? selectedPlan?.pt_addon_fee ?? 0 : 0;
   const gross = mode === 'due' ? member.due_amount : planFee + admFee + ptFee;
@@ -80,12 +103,28 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
       ? Math.max(0, member.due_amount - discount - amountPaid)
       : Math.max(0, member.due_amount + net - amountPaid);
 
-  const syncAmountPaid = (nextMode: 'renew' | 'due', p: Plan | null, adm: boolean, pt: boolean, disc: number) => {
+  const renewalPreview = computeMembershipRenewal(member, {
+    isDueOnlyPayment: mode === 'due',
+    durationDays: effectiveDuration,
+    dueAfter: projectedDue,
+    today: getPktTodayISO(),
+  });
+
+  const syncAmountPaid = (
+    nextMode: 'renew' | 'due',
+    p: Plan | null,
+    adm: boolean,
+    pt: boolean,
+    disc: number,
+    fallbackFee = customRenewalFee
+  ) => {
     if (nextMode === 'due') {
       setAmountPaid(Math.max(0, member.due_amount - disc));
     } else if (p) {
       const g = p.price + (adm ? p.admission_fee : 0) + (pt ? p.pt_addon_fee : 0);
       setAmountPaid(Math.max(0, g - disc));
+    } else if (fallbackFee > 0) {
+      setAmountPaid(Math.max(0, fallbackFee - disc));
     }
   };
 
@@ -96,6 +135,8 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
       const { payment, updatedMember } = await collectMemberPayment({
         member,
         plan: selectedPlan,
+        durationDays: effectiveDuration,
+        customFee: selectedPlan ? undefined : planFee,
         isDueOnlyPayment: mode === 'due',
         includeAdmission,
         includePtAddon: includePt,
@@ -110,7 +151,7 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
       if (mode === 'due') {
         items.push({ label: 'Pending Due Settlement', amount: gross });
       } else {
-        if (planFee > 0) items.push({ label: selectedPlan?.name || 'Membership Plan', amount: planFee });
+        if (planFee > 0) items.push({ label: payment.plan_name || 'Membership Renewal', amount: planFee });
         if (admFee > 0) items.push({ label: 'Admission Fee', amount: admFee });
         if (ptFee > 0) items.push({ label: 'Personal Training Add-On', amount: ptFee });
       }
@@ -142,8 +183,8 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
 
   return (
     <ModalPortal>
-      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl shadow-2xl">
-        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-[#111114]">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 bg-white px-5 py-4 dark:bg-[#111114]">
           <div className="min-w-0">
             <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
               Collect Fee — {member.full_name} ({member.member_code})
@@ -206,8 +247,10 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
                 <select
                   value={selectedPlanId}
                   onChange={(e) => {
-                    setSelectedPlanId(e.target.value);
-                    const p = plans.find((x) => x.id === e.target.value) || null;
+                    const nextId = e.target.value;
+                    setSelectedPlanId(nextId);
+                    const p = plans.find((x) => x.id === nextId) || null;
+                    if (p) setCustomDurationDays(p.duration_days);
                     syncAmountPaid('renew', p, includeAdmission, includePt, discount);
                   }}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
@@ -217,32 +260,102 @@ export const CollectFeeModal: React.FC<CollectFeeModalProps> = ({
                       {p.name} ({p.duration_days}d) — {formatCurrency(p.price, cur)}
                     </option>
                   ))}
+                  <option value="">Custom / Manual Renewal</option>
                 </select>
               </div>
 
-              <div className="flex flex-wrap gap-4 text-xs">
-                <label className="inline-flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={includeAdmission}
-                    onChange={(e) => {
-                      setIncludeAdmission(e.target.checked);
-                      syncAmountPaid('renew', selectedPlan, e.target.checked, includePt, discount);
-                    }}
-                  />
-                  Admission Fee (+{formatCurrency(selectedPlan?.admission_fee ?? 0, cur)})
-                </label>
-                <label className="inline-flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={includePt}
-                    onChange={(e) => {
-                      setIncludePt(e.target.checked);
-                      syncAmountPaid('renew', selectedPlan, includeAdmission, e.target.checked, discount);
-                    }}
-                  />
-                  PT Add-On (+{formatCurrency(selectedPlan?.pt_addon_fee ?? 0, cur)})
-                </label>
+              {!selectedPlan && (
+                <div className="grid grid-cols-2 gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-white/[0.08] dark:bg-[#18181B]">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Renewal Duration (Days)
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      placeholder="30"
+                      value={customDurationDays === 0 ? '' : customDurationDays}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => {
+                        const { display, numeric } = parseCleanNumberInput(e.target.value);
+                        e.currentTarget.value = display;
+                        setCustomDurationDays(numeric || 30);
+                      }}
+                      className="tnum w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#111114]"
+                    />
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {[30, 60, 90, 365].map((days) => (
+                        <button
+                          key={days}
+                          type="button"
+                          onClick={() => setCustomDurationDays(days)}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                            effectiveDuration === days
+                              ? 'bg-amber-500 text-[#09090B]'
+                              : 'bg-zinc-200/80 text-zinc-600 hover:bg-zinc-300 dark:bg-white/[0.07] dark:text-zinc-300'
+                          }`}
+                        >
+                          {days}d
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Renewal Fee ({cur})
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      placeholder="0"
+                      value={customRenewalFee === 0 ? '' : customRenewalFee}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => {
+                        const { display, numeric } = parseCleanNumberInput(e.target.value);
+                        e.currentTarget.value = display;
+                        setCustomRenewalFee(numeric);
+                        syncAmountPaid('renew', null, false, false, discount, numeric);
+                      }}
+                      className="tnum w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#111114]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedPlan && (
+                <div className="flex flex-wrap gap-4 text-xs">
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={includeAdmission}
+                      onChange={(e) => {
+                        setIncludeAdmission(e.target.checked);
+                        syncAmountPaid('renew', selectedPlan, e.target.checked, includePt, discount);
+                      }}
+                    />
+                    Admission Fee (+{formatCurrency(selectedPlan.admission_fee ?? 0, cur)})
+                  </label>
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={includePt}
+                      onChange={(e) => {
+                        setIncludePt(e.target.checked);
+                        syncAmountPaid('renew', selectedPlan, includeAdmission, e.target.checked, discount);
+                      }}
+                    />
+                    PT Add-On (+{formatCurrency(selectedPlan.pt_addon_fee ?? 0, cur)})
+                  </label>
+                </div>
+              )}
+
+              <div className="tnum flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                <span>New Validity (+{effectiveDuration} days)</span>
+                <strong className="font-bold">
+                  Active until {formatDateShort(renewalPreview.end_date)}
+                </strong>
               </div>
             </>
           )}
@@ -396,8 +509,8 @@ export const FreezeMemberModal: React.FC<FreezeModalProps> = ({ member, onClose,
 
   return (
     <ModalPortal>
-      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl">
-        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-[#111114]">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 bg-white px-5 py-4 dark:bg-[#111114]">
           <div className="flex min-w-0 items-center gap-2">
             <Snowflake className="h-5 w-5 shrink-0 text-sky-500" />
             <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">

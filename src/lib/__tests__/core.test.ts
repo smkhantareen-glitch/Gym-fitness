@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDaysISO,
+  computeMembershipRenewal,
   computeRestoredMemberStatus,
   computeUnfreezeExtension,
   diffDaysISO,
   formatCurrency,
   getGymDayKey,
+  getGymDayKeyFromTimestamp,
   getGymDayWindow,
   getMemberEffectiveStatus,
   getPktTodayISO,
@@ -156,6 +158,42 @@ describe('Membership Freeze/Unfreeze & Status Logic', () => {
     expect(win.startISO).toBe('2026-12-25T00:00:00.000Z');
     expect(win.endISO).toBe('2026-12-25T23:59:59.999Z');
     expect(win.nextRolloverMs).toBe(60_000);
+
+    // Timestamp bucketing aligns late-night PKT activity with the 5:00 AM Gym Day
+    expect(getGymDayKeyFromTimestamp('2026-12-25T20:15:00.000Z')).toBe('2026-12-25'); // 01:15 AM PKT Dec 26 -> Dec 25 Gym Day
+    expect(getGymDayKeyFromTimestamp('2026-12-26T00:05:00.000Z')).toBe('2026-12-26'); // 05:05 AM PKT Dec 26 -> Dec 26 Gym Day
+  });
+
+  it('renews expired members accurately with or without a catalog plan', () => {
+    // Expired member renewed even when no plan is selected (defaults to 30 days)
+    const renewedWithoutPlan = computeMembershipRenewal(
+      { status: 'expired', start_date: '2026-10-13', end_date: '2026-11-12' },
+      { isDueOnlyPayment: false, durationDays: undefined, dueAfter: 0, today: '2026-12-25' }
+    );
+    expect(renewedWithoutPlan).toEqual({
+      status: 'active',
+      start_date: '2026-12-25',
+      end_date: '2027-01-24',
+    });
+
+    // Active member extended from existing end_date
+    const extendedActive = computeMembershipRenewal(
+      { status: 'active', start_date: '2026-12-01', end_date: '2026-12-31' },
+      { isDueOnlyPayment: false, durationDays: 30, dueAfter: 0, today: '2026-12-25' }
+    );
+    expect(extendedActive).toEqual({
+      status: 'active',
+      start_date: '2026-12-01',
+      end_date: '2027-01-30',
+    });
+
+    // Suspended member keeps suspended status on renewal until explicitly restored
+    const suspendedRenewal = computeMembershipRenewal(
+      { status: 'suspended', start_date: '2026-10-01', end_date: '2026-11-01' },
+      { isDueOnlyPayment: false, durationDays: 30, dueAfter: 0, today: '2026-12-25' }
+    );
+    expect(suspendedRenewal.status).toBe('suspended');
+    expect(suspendedRenewal.end_date).toBe('2027-01-24');
   });
 });
 

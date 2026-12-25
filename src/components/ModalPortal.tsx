@@ -14,8 +14,8 @@ interface ModalPortalProps {
  */
 export const ModalPortal: React.FC<ModalPortalProps> = ({
   children,
-  zIndexClass = 'z-50',
-  backdropClassName = 'bg-black/70 backdrop-blur-sm',
+  zIndexClass = 'z-[80]',
+  backdropClassName = 'bg-black/80 backdrop-blur-sm',
 }) => {
   if (typeof document === 'undefined') return null;
 

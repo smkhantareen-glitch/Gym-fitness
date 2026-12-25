@@ -157,14 +157,14 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
 
   return (
     <ModalPortal>
-      <div className="surface-card motion-modal flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl">
-        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 px-6 py-4">
+      <div className="motion-modal flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl dark:border-white/10 dark:bg-[#111114] dark:text-[#F4F4F5]">
+        <div className="hairline-b flex shrink-0 items-center justify-between gap-3 bg-white px-6 py-4 dark:bg-[#111114]">
           <div className="min-w-0">
             <h3 className="truncate text-base font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
               {member ? `Edit Member — ${member.member_code}` : 'Register New Member'}
             </h3>
             <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
-              Photos auto-compress to 300×300 WebP (~35KB) before upload
+              Photos are automatically resized before upload.
             </p>
           </div>
           <button
@@ -180,7 +180,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
         <form
           id="member-form-modal"
           onSubmit={handleSubmit}
-          className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6"
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-white p-6 dark:bg-[#111114]"
         >
           <PhotoCapture
             currentPhotoUrl={member?.photo_url}
@@ -313,7 +313,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
           </div>
 
           {/* Membership Plan & Dates */}
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-white/[0.08] dark:bg-[#18181B]">
             <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
               Membership Plan & Fee Summary
             </div>
@@ -480,7 +480,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
           )}
         </form>
 
-        <div className="hairline-t flex shrink-0 justify-end gap-2 px-6 py-3.5">
+        <div className="hairline-t flex shrink-0 justify-end gap-2 bg-white px-6 py-3.5 dark:bg-[#111114]">
           <button
             type="button"
             onClick={onClose}

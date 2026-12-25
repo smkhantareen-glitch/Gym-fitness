@@ -47,6 +47,19 @@ export function getGymDayKey(date: Date = new Date()): string {
 }
 
 /**
+ * Maps an ISO timestamp string (e.g. paid_at, sold_at, checked_in_at) to its
+ * Asia/Karachi (PKT) 5:00 AM Gym Day key (YYYY-MM-DD).
+ * Falls back cleanly if given a plain YYYY-MM-DD date string.
+ */
+export function getGymDayKeyFromTimestamp(iso?: string | null): string | null {
+  if (!iso) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
+  return getGymDayKey(parsed);
+}
+
+/**
  * Returns today's calendar date (YYYY-MM-DD) in Asia/Karachi (PKT, UTC+5).
  */
 export function getPktTodayISO(date: Date = new Date()): string {
@@ -151,6 +164,43 @@ export function computeRestoredMemberStatus(
   today = todayISO()
 ): 'active' | 'expired' {
   return member.end_date >= today ? 'active' : 'expired';
+}
+
+/**
+ * Computes updated start_date, end_date, and status when collecting a fee payment.
+ * Works both when a catalog plan is chosen AND when renewing with a custom duration
+ * (e.g., when a section has no plans configured yet, defaulting to 30 days).
+ */
+export function computeMembershipRenewal(
+  member: Pick<Member, 'status' | 'start_date' | 'end_date'>,
+  options: {
+    isDueOnlyPayment: boolean;
+    durationDays?: number | null;
+    dueAfter: number;
+    today?: string;
+  }
+): { start_date: string; end_date: string; status: Member['status'] } {
+  const today = options.today || getPktTodayISO();
+  let start_date = member.start_date;
+  let end_date = member.end_date;
+  let status = member.status;
+
+  if (!options.isDueOnlyPayment) {
+    const safeDuration = Math.max(1, Math.round(options.durationDays || 30));
+    const extendFromCurrent = Boolean(
+      member.end_date && member.end_date >= today && member.status === 'active'
+    );
+    const baseDate = extendFromCurrent ? member.end_date : today;
+    start_date = extendFromCurrent ? member.start_date : today;
+    end_date = addDaysISO(baseDate, safeDuration);
+    // Preserve suspension/archive state until explicitly restored
+    status =
+      member.status === 'suspended' || member.status === 'archived' ? member.status : 'active';
+  } else if (options.dueAfter === 0 && member.status === 'expired' && member.end_date >= today) {
+    status = 'active';
+  }
+
+  return { start_date, end_date, status };
 }
 
 /**

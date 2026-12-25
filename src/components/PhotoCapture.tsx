@@ -65,7 +65,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
         if (photo.dataUrl) {
           const compressed = await compressTo300WebP(photo.dataUrl);
           setPreviewUrl(compressed.dataUrl);
-          setSizeInfo(`300×300 WebP • ${formatBytesKB(compressed.sizeBytes)}`);
+          setSizeInfo(`Photo ready (${formatBytesKB(compressed.sizeBytes)})`);
           onCaptured(compressed);
         }
       } catch (err) {
@@ -215,7 +215,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
 
       {webcamOpen && (
         <ModalPortal zIndexClass="z-[60]" backdropClassName="bg-black/80 backdrop-blur-sm">
-          <div className="surface-card motion-modal max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl p-4 shadow-2xl">
+          <div className="motion-modal max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-white/10 bg-[#111114] p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h4 className="text-sm font-semibold text-white">Capture Member Photo</h4>
               <button
@@ -249,7 +249,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
                 onClick={handleSnapWebcam}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
               >
-                <Camera className="h-3.5 w-3.5" /> Capture & Compress WebP
+                <Camera className="h-3.5 w-3.5" /> Capture Photo
               </button>
             </div>
           </div>

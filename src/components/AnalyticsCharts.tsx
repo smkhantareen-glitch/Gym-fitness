@@ -65,7 +65,7 @@ export const RevenueCheckinTrendChart: React.FC<TrendChartProps> = ({ data, curr
       ) : (
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
+            <ComposedChart data={data} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}>
               <defs>
                 <linearGradient id="obsidianRevGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={revenueColor} stopOpacity={0.32} />
@@ -82,16 +82,22 @@ export const RevenueCheckinTrendChart: React.FC<TrendChartProps> = ({ data, curr
               />
               <YAxis
                 yAxisId="rev"
-                tick={{ fill: tickColor, fontSize: 10 }}
+                orientation="left"
+                tick={{ fill: revenueColor, fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
+                width={46}
                 tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
               />
               <YAxis
                 yAxisId="att"
                 orientation="right"
-                hide
+                tick={{ fill: checkinsColor, fontSize: 10 }}
+                axisLine={false}
+                tickLine={false}
+                width={32}
                 allowDecimals={false}
+                domain={[0, (dataMax: number) => Math.max(4, Math.ceil(dataMax * 1.2))]}
               />
               <Tooltip
                 cursor={{ fill: 'rgba(255,255,255,0.03)' }}

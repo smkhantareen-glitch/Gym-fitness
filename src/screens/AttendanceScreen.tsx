@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   CloudOff,
+  RotateCcw,
   Search,
   Snowflake,
   User,
@@ -38,6 +39,7 @@ import {
 import {
   fetchTodayAttendance,
   markMemberAttendance,
+  refreshMembersCache,
   searchMembersFastLocal,
   undoAttendanceRecord,
 } from '@/services/dataService';
@@ -66,6 +68,7 @@ export const AttendanceScreen: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<Member[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
   const [searchVersion, setSearchVersion] = useState(0);
 
   const [todayLogs, setTodayLogs] = useState<AttendanceRecord[]>([]);
@@ -139,16 +142,38 @@ export const AttendanceScreen: React.FC = () => {
     };
   }, [activeSection, selectedLogDay, isViewingToday]);
 
+  // Refresh local member cache in the background on mount / section change so Check-In Desk
+  // always reflects fresh fee renewals, status updates, and edits from other tabs or devices.
+  useEffect(() => {
+    let active = true;
+    setMatches([]);
+    setLoadingMembers(true);
+    void refreshMembersCache(activeSection).then((refreshed) => {
+      if (active && refreshed) {
+        setSearchVersion((v) => v + 1);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeSection]);
+
   // Ultra-fast (<200ms) local lookup across thousands of cached members
   useEffect(() => {
     let active = true;
     void searchMembersFastLocal(activeSection, query, 30, {
       excludeArchivedWhenEmpty: true,
-    }).then((res) => {
-      if (active) {
-        setMatches(res);
-      }
-    });
+    })
+      .then((res) => {
+        if (active) {
+          setMatches(res);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingMembers(false);
+        }
+      });
     return () => {
       active = false;
     };
@@ -261,9 +286,9 @@ export const AttendanceScreen: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[460px] lg:grid-cols-12 lg:overflow-hidden">
+    <div className="grid min-w-0 grid-cols-1 gap-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[460px] lg:grid-cols-12 lg:overflow-hidden">
       {/* Left: Fast Check-In Search (Pinned) & Scrollable Member Cards */}
-      <div className="flex min-h-0 flex-col gap-4 lg:col-span-8">
+      <div className="flex min-h-0 min-w-0 flex-col gap-4 lg:col-span-8">
         <div className="surface-card shrink-0 rounded-2xl p-4">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
@@ -331,8 +356,14 @@ export const AttendanceScreen: React.FC = () => {
         </div>
 
         {/* Independently Scrollable Member Cards */}
-        <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
-          {matches.length === 0 ? (
+        <div className="min-h-0 min-w-0 flex-1 lg:overflow-y-auto lg:pr-1">
+          {loadingMembers && matches.length === 0 ? (
+            <div className="grid grid-cols-1 gap-3 pb-1 md:grid-cols-2">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="surface-card shimmer-card h-44 rounded-2xl p-4" />
+              ))}
+            </div>
+          ) : matches.length === 0 ? (
             <div className="surface-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
               <UserCheck className="mb-3 h-10 w-10 text-zinc-500 opacity-50" />
               <div className="text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
@@ -345,7 +376,7 @@ export const AttendanceScreen: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 pb-1 md:grid-cols-2">
               {matches.map((m) => {
                 const existingCheckIn = checkedInTodayMap.get(m.id);
                 const alreadyIn = Boolean(existingCheckIn);
@@ -361,7 +392,7 @@ export const AttendanceScreen: React.FC = () => {
                 return (
                   <div
                     key={m.id}
-                    className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 dark:bg-[#111114] ${
+                    className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 dark:bg-[#111114] ${
                       blocked
                         ? 'border-rose-500/45 bg-rose-500/[0.03] dark:bg-rose-950/15'
                         : isFrozen
@@ -438,8 +469,8 @@ export const AttendanceScreen: React.FC = () => {
 
                     {/* Due Amount / Expired Warning Banner with Direct Collect Fee Action */}
                     {hasDue && (
-                      <div className="tnum mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-500/25 bg-red-500/12 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400">
-                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                      <div className="tnum mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/25 bg-red-500/12 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
                           <AlertTriangle className="h-4 w-4 shrink-0" />
                           <span className="truncate">
                             Pending Due: {formatCurrency(m.due_amount, cur)}
@@ -460,7 +491,7 @@ export const AttendanceScreen: React.FC = () => {
 
                     {/* Expired (no due) Direct Collect Fee Strip */}
                     {!hasDue && isExpired && showCollectFee && (
-                      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                         <span className="truncate">Membership Expired</span>
                         <button
                           type="button"
@@ -473,7 +504,7 @@ export const AttendanceScreen: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="mt-3 flex items-center justify-between gap-2 pt-1">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1">
                       {blocked ? (
                         <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-rose-500">
                           <Ban className="h-3.5 w-3.5 shrink-0" />
@@ -484,10 +515,15 @@ export const AttendanceScreen: React.FC = () => {
                           <Snowflake className="h-3.5 w-3.5 shrink-0" />
                           Frozen
                         </span>
-                      ) : alreadyIn ? (
+                      ) : justDone ? (
                         <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-emerald-500">
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          Checked
+                          Checked in
+                        </span>
+                      ) : alreadyIn && existingCheckIn ? (
+                        <span className="tnum inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-emerald-500">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          Checked at {formatTimeShort(existingCheckIn.checked_in_at)}
                         </span>
                       ) : (
                         <span className="whitespace-nowrap text-xs font-medium text-zinc-500 dark:text-[#A1A1AA]">
@@ -518,27 +554,20 @@ export const AttendanceScreen: React.FC = () => {
                           )}
                         </button>
                       ) : justDone ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleMarkPresent(m)}
-                          className="relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold tracking-tight text-[#09090B] shadow-md shadow-emerald-500/25"
-                        >
+                        <span className="relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold tracking-tight text-[#09090B] shadow-md shadow-emerald-500/25">
                           <Check className="motion-check-spring h-4 w-4 shrink-0 stroke-[3]" />
                           Marked Present!
-                        </button>
-                      ) : alreadyIn ? (
+                        </span>
+                      ) : alreadyIn && existingCheckIn ? (
                         <button
                           type="button"
-                          onClick={() => void handleMarkPresent(m)}
-                          title={
-                            existingCheckIn
-                              ? `Checked in at ${formatTimeShort(existingCheckIn.checked_in_at)}`
-                              : 'Already checked in'
-                          }
-                          className="relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2 text-xs font-bold tracking-tight text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+                          disabled={undoingId === existingCheckIn.id}
+                          onClick={() => void handleUndoCheckIn(existingCheckIn)}
+                          title={`Undo check-in from ${formatTimeShort(existingCheckIn.checked_in_at)}`}
+                          className="relative z-10 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-300 bg-zinc-100 px-3 py-1.5 text-xs font-semibold tracking-tight text-zinc-700 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600 disabled:opacity-40 dark:border-white/[0.1] dark:bg-[#18181B] dark:text-zinc-300 dark:hover:border-red-500/40 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                         >
-                          <CheckCircle2 className="h-4 w-4 shrink-0" />
-                          Checked
+                          <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                          {undoingId === existingCheckIn.id ? 'Undoing...' : 'Undo'}
                         </button>
                       ) : (
                         <button
@@ -560,7 +589,7 @@ export const AttendanceScreen: React.FC = () => {
       </div>
 
       {/* Right: Today's Live Attendance Feed (Pinned Stacked Header + Independent Scroll) */}
-      <div className="surface-card flex min-h-0 flex-col overflow-hidden rounded-2xl lg:col-span-4">
+      <div className="surface-card flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl lg:col-span-4">
         <div className="hairline-b shrink-0 space-y-2 px-4 py-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">

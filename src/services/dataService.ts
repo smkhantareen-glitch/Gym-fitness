@@ -2,13 +2,16 @@ import { db, DEFAULT_BRANDING } from '@/db/dexie';
 import { deleteMemberPhotos, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   addDaysISO,
+  computeMembershipRenewal,
   computeRestoredMemberStatus,
   computeUnfreezeExtension,
   generateReceiptNo,
   getGymDayKey,
+  getGymDayKeyFromTimestamp,
   getGymDayWindow,
   getMemberEffectiveStatus,
   getMonthDateBounds,
+  getPktTodayISO,
   getPktTomorrowISO,
   isMemberCheckInBlocked,
   normalizeCurrencySymbol,
@@ -815,6 +818,10 @@ export async function deletePlan(planId: string): Promise<void> {
 export interface CollectFeeInput {
   member: Member;
   plan?: Plan | null;
+  /** Renewal duration in days when no catalog plan is selected (defaults to 30). */
+  durationDays?: number;
+  /** Renewal fee amount when no catalog plan is selected (falls back to amountPaid). */
+  customFee?: number;
   isDueOnlyPayment: boolean;
   includeAdmission: boolean;
   includePtAddon: boolean;
@@ -829,41 +836,47 @@ export async function collectMemberPayment(
   input: CollectFeeInput
 ): Promise<{ payment: Payment; updatedMember: Member }> {
   const { member, plan, isDueOnlyPayment } = input;
-  const today = todayISO();
+  const today = getPktTodayISO();
   const syncId = uuidv4();
 
-  const planFee = isDueOnlyPayment ? 0 : plan?.price ?? 0;
+  const amountPaid = Math.max(0, input.amountPaid);
+  const customFeeBase = Math.max(0, input.customFee ?? amountPaid);
+  const planFee = isDueOnlyPayment ? 0 : plan ? plan.price : customFeeBase;
   const admissionFee = !isDueOnlyPayment && input.includeAdmission ? plan?.admission_fee ?? 0 : 0;
   const ptFee = !isDueOnlyPayment && input.includePtAddon ? plan?.pt_addon_fee ?? 0 : 0;
   const gross = isDueOnlyPayment ? member.due_amount : planFee + admissionFee + ptFee;
   const discount = Math.min(gross, Math.max(0, input.discount));
   const netAmount = Math.max(0, gross - discount);
-  const amountPaid = Math.max(0, input.amountPaid);
 
   const dueAfter = isDueOnlyPayment
     ? Math.max(0, member.due_amount - discount - amountPaid)
     : Math.max(0, member.due_amount + netAmount - amountPaid);
 
-  let newStart = member.start_date;
-  let newEnd = member.end_date;
-  let newStatus = member.status;
+  const renewal = computeMembershipRenewal(member, {
+    isDueOnlyPayment,
+    durationDays: plan?.duration_days ?? input.durationDays ?? 30,
+    dueAfter,
+    today,
+  });
 
-  if (!isDueOnlyPayment && plan) {
-    const baseDate = member.end_date >= today && member.status === 'active' ? member.end_date : today;
-    newStart = member.end_date >= today && member.status === 'active' ? member.start_date : today;
-    newEnd = addDaysISO(baseDate, plan.duration_days);
-    // Preserve suspension/archive state until explicitly restored
-    newStatus =
-      member.status === 'suspended' || member.status === 'archived' ? member.status : 'active';
-  }
+  const resolvedDuration = plan?.duration_days ?? Math.max(1, Math.round(input.durationDays ?? 30));
+  const fallbackPlanLabel =
+    resolvedDuration === 30
+      ? 'Monthly Renewal (30d)'
+      : resolvedDuration === 90
+        ? 'Quarterly Renewal (90d)'
+        : resolvedDuration === 365
+          ? 'Annual Renewal (365d)'
+          : `Custom Renewal (${resolvedDuration}d)`;
 
   const updatedMember: Member = {
     ...member,
     current_plan_id: plan?.id ?? member.current_plan_id,
-    plan_name: plan?.name ?? member.plan_name,
-    start_date: newStart,
-    end_date: newEnd,
-    status: newStatus,
+    plan_name: plan?.name ?? member.plan_name ?? (!isDueOnlyPayment ? fallbackPlanLabel : null),
+    start_date: renewal.start_date,
+    end_date: renewal.end_date,
+    status: renewal.status,
+    payment_status: dueAfter === 0 ? 'paid' : 'pending',
     has_pt_addon: isDueOnlyPayment ? member.has_pt_addon : input.includePtAddon,
     total_fee: isDueOnlyPayment ? member.total_fee : member.total_fee + netAmount,
     paid_amount: member.paid_amount + amountPaid,
@@ -880,7 +893,7 @@ export async function collectMemberPayment(
     member_phone: member.phone || undefined,
     section: member.section,
     plan_id: plan?.id ?? null,
-    plan_name: isDueOnlyPayment ? 'Due Balance Payment' : plan?.name ?? 'Fee Payment',
+    plan_name: isDueOnlyPayment ? 'Due Balance Payment' : plan?.name ?? fallbackPlanLabel,
     plan_fee: planFee,
     admission_fee: admissionFee,
     pt_addon_fee: ptFee,
@@ -994,6 +1007,20 @@ export async function fetchLatestMemberPayment(memberId: string): Promise<Paymen
 // ============================================================================
 // MANUAL ATTENDANCE (<200ms offline-first check-in + Dexie sync queue)
 // ============================================================================
+/**
+ * Refreshes local Dexie member cache from live Supabase rows so Check-In Desk
+ * always reflects the latest renewals, status updates, and dues across tabs/devices.
+ */
+export async function refreshMembersCache(section: SectionFilter): Promise<boolean> {
+  if (!canUseRemote()) return false;
+  try {
+    const fresh = await fetchLiveMembersForStats(section, true);
+    return fresh.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function searchMembersFastLocal(
   section: SectionFilter,
   query: string,
@@ -1101,10 +1128,14 @@ export async function undoAttendanceRecord(record: AttendanceRecord): Promise<vo
   await db.attendance.delete(record.id).catch(() => {});
 
   if (canUseRemote() && supabase) {
+    const filters = [`id.eq.${record.id}`];
+    if (record.client_sync_id) {
+      filters.push(`client_sync_id.eq.${record.client_sync_id}`);
+    }
     const { error } = await supabase
       .from('attendance')
       .delete()
-      .or(`id.eq.${record.id},client_sync_id.eq.${record.client_sync_id}`);
+      .or(filters.join(','));
     if (error) {
       throw new Error(error.message || 'Failed to remove attendance entry from server.');
     }
@@ -1718,14 +1749,16 @@ export interface DashboardStats {
 
 async function fetchRecentAttendanceForTrend(
   section: SectionFilter,
-  sinceISO: string
+  sinceGymDayKey: string
 ): Promise<AttendanceRecord[]> {
+  const startWindow = getGymDayWindow(sinceGymDayKey);
+
   if (canUseRemote() && supabase) {
     let q = supabase
       .from('attendance')
       .select('id, member_id, section, check_in_date, checked_in_at, status_snapshot, due_snapshot, client_sync_id')
-      .gte('check_in_date', sinceISO)
-      .order('check_in_date', { ascending: true })
+      .gte('checked_in_at', startWindow.startISO)
+      .order('checked_in_at', { ascending: true })
       .limit(2000);
     if (section !== 'all') q = q.eq('section', section);
     const { data, error } = await q;
@@ -1735,7 +1768,9 @@ async function fetchRecentAttendanceForTrend(
   }
   const all = await db.attendance.toArray();
   return all.filter(
-    (a) => a.check_in_date >= sinceISO && (section === 'all' || a.section === section)
+    (a) =>
+      (a.checked_in_at >= startWindow.startISO || a.check_in_date >= sinceGymDayKey) &&
+      (section === 'all' || a.section === section)
   );
 }
 
@@ -1850,25 +1885,37 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
   const monthlyFeeRevenue = monthlyPayments.reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
   const monthlyPosRevenue = monthlySales.reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
 
-  // Build 14-day trend series for Dashboard chart
+  // Build 14-day trend series aligned strictly to Asia/Karachi (PKT) 5:00 AM Gym Day rollover
   const trendMap = new Map<string, DailyTrendPoint>();
   for (let i = 13; i >= 0; i--) {
-    const d = addDaysISO(today, -i);
-    const dt = new Date(`${d}T00:00:00`);
-    const label = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const d = addDaysISO(gymDay, -i);
+    const dt = new Date(`${d}T00:00:00Z`);
+    const label = dt.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
     trendMap.set(d, { date: d, label, revenue: 0, checkins: 0 });
   }
   for (const p of payments) {
-    const pt = trendMap.get(p.paid_at.slice(0, 10));
+    const dayKey = getGymDayKeyFromTimestamp(p.paid_at);
+    const pt = dayKey ? trendMap.get(dayKey) : undefined;
     if (pt) pt.revenue += Number(p.amount_paid || 0);
   }
   for (const s of posSales) {
-    const pt = trendMap.get(s.sold_at.slice(0, 10));
+    const dayKey = getGymDayKeyFromTimestamp(s.sold_at);
+    const pt = dayKey ? trendMap.get(dayKey) : undefined;
     if (pt) pt.revenue += Number(s.total_amount || 0);
   }
   for (const a of recentAtt) {
-    const pt = trendMap.get(a.check_in_date);
+    const dayKey = getGymDayKeyFromTimestamp(a.checked_in_at) || a.check_in_date;
+    const pt = dayKey ? trendMap.get(dayKey) : undefined;
     if (pt) pt.checkins += 1;
+  }
+  // Guarantee Today's Check-Ins KPI and the current Gym Day chart bar always match exactly
+  const todayPoint = trendMap.get(gymDay);
+  if (todayPoint) {
+    todayPoint.checkins = todayAtt.length;
   }
 
   const sectionBreakdown: SectionBreakdownPoint[] = [
