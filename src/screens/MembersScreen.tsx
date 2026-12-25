@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
+  MessageCircle,
+  Phone,
   Plus,
   Search,
   Trash2,
@@ -22,9 +24,18 @@ import {
   formatCurrency,
   formatDateShort,
   generateReceiptNo,
+  getGymDayKey,
+  getPktTomorrowISO,
   normalizeCurrencySymbol,
 } from '@/lib/dateUtils';
-import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
+import {
+  buildExpiringTomorrowWhatsAppMessage,
+  buildReminderWhatsAppMessage,
+  buildWhatsAppUrl,
+  getRemindedMemberIds,
+  hasValidWhatsAppPhone,
+  markMemberReminded,
+} from '@/lib/whatsapp';
 import {
   archiveMember,
   archiveMembersBulk,
@@ -61,16 +72,27 @@ const ThermalReceiptModal = lazy(() =>
 
 const PAGE_SIZE = 50;
 
-export const MembersScreen: React.FC = () => {
+interface MembersScreenProps {
+  filterRequest?: { filter: MemberStatusFilter; nonce: number } | null;
+}
+
+export const MembersScreen: React.FC<MembersScreenProps> = ({ filterRequest }) => {
   const { activeSection, isOwner } = useAuth();
   const { branding, accentColor, accentFg } = useBranding();
   const cur = normalizeCurrencySymbol(branding.currency_symbol);
+  const countryCode = branding.whatsapp_country_code || '92';
+  const gymDayKey = getGymDayKey();
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<MemberStatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<MemberStatusFilter>(
+    filterRequest?.filter ?? 'all'
+  );
   const [sortBy, setSortBy] = useState<MemberSortOption>('newest');
   const [page, setPage] = useState(1);
+  const [remindedIds, setRemindedIds] = useState<Set<string>>(() =>
+    getRemindedMemberIds(gymDayKey)
+  );
 
   const [rows, setRows] = useState<Member[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -110,6 +132,13 @@ export const MembersScreen: React.FC = () => {
     }, 250);
     return () => window.clearTimeout(t);
   }, [searchInput]);
+
+  useEffect(() => {
+    if (filterRequest?.filter) {
+      setStatusFilter(filterRequest.filter);
+      setPage(1);
+    }
+  }, [filterRequest?.nonce, filterRequest?.filter]);
 
   useEffect(() => {
     setPage(1);
@@ -284,10 +313,21 @@ export const MembersScreen: React.FC = () => {
     }
   };
 
+  const isReminderQueue = statusFilter === 'expiring_tomorrow';
+  const remindedOnPageCount = useMemo(
+    () => (isReminderQueue ? rows.filter((r) => remindedIds.has(r.id)).length : 0),
+    [isReminderQueue, rows, remindedIds]
+  );
+
+  const handleMarkReminded = (memberId: string) => {
+    const updated = markMemberReminded(memberId, getGymDayKey());
+    setRemindedIds(new Set(updated));
+  };
+
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const startIndex = totalCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(page * PAGE_SIZE, totalCount);
-  const colSpan = isOwner ? 6 : 5;
+  const colSpan = (isOwner ? 6 : 5) + (isReminderQueue ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-4 lg:h-[calc(100dvh-7rem)] lg:min-h-[460px] lg:overflow-hidden">
@@ -332,6 +372,7 @@ export const MembersScreen: React.FC = () => {
               [
                 ['all', 'All'],
                 ['active', 'Active'],
+                ['expiring_tomorrow', 'Expiring Tomorrow'],
                 ['due_soon', 'Due Soon (≤7d)'],
                 ['frozen', 'Frozen'],
                 ['expired', 'Expired'],
@@ -387,6 +428,24 @@ export const MembersScreen: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Expiring Tomorrow WhatsApp Queue Banner */}
+      {isReminderQueue && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-zinc-800 dark:text-[#F4F4F5]">
+            <MessageCircle className="h-4 w-4 shrink-0 text-emerald-500" />
+            <span className="font-semibold">
+              Expiring Tomorrow ({formatDateShort(getPktTomorrowISO())})
+            </span>
+            <span className="text-zinc-500 dark:text-[#A1A1AA]">
+              Send 1-click renewal reminders via WhatsApp
+            </span>
+          </div>
+          <span className="tnum rounded-lg border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-1 font-semibold text-emerald-600 dark:text-emerald-400">
+            {remindedOnPageCount} of {rows.length} reminded today
+          </span>
+        </div>
+      )}
 
       {/* Action Confirmation Notice */}
       {notice && (
@@ -477,6 +536,11 @@ export const MembersScreen: React.FC = () => {
                 <th className="w-[136px] border-b border-zinc-200/80 bg-zinc-50 px-2.5 py-3 font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
                   Fee / Due
                 </th>
+                {isReminderQueue && (
+                  <th className="w-[152px] border-b border-zinc-200/80 bg-zinc-50 px-2.5 py-3 font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
+                    WhatsApp
+                  </th>
+                )}
                 <th className="sticky top-0 right-0 z-30 w-[68px] border-b border-l border-zinc-200/80 bg-zinc-50 px-2.5 py-3 text-right font-semibold dark:border-white/[0.08] dark:bg-[#0B0B0F]">
                   Actions
                 </th>
@@ -497,20 +561,26 @@ export const MembersScreen: React.FC = () => {
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Users className="h-8 w-8 text-zinc-500 opacity-50" />
                       <div className="text-xs font-bold text-zinc-800 dark:text-[#F4F4F5]">
-                        {statusFilter === 'archived'
-                          ? 'No archived members'
-                          : statusFilter === 'suspended'
-                            ? 'No suspended members'
-                            : 'No members match your current filter'}
+                        {statusFilter === 'expiring_tomorrow'
+                          ? 'No memberships expiring tomorrow'
+                          : statusFilter === 'archived'
+                            ? 'No archived members'
+                            : statusFilter === 'suspended'
+                              ? 'No suspended members'
+                              : 'No members match your current filter'}
                       </div>
                       <p className="max-w-sm text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
-                        {statusFilter === 'archived'
-                          ? 'Archived members appear here so you can restore them anytime while keeping accounting records intact.'
-                          : statusFilter === 'suspended'
-                            ? 'Suspended members are blocked from Check-In Desk and can be restored from here.'
-                            : 'Register a new member with photo capture or import an Excel/CSV roster.'}
+                        {statusFilter === 'expiring_tomorrow'
+                          ? `No active members have an end date of ${formatDateShort(getPktTomorrowISO())}. Check Due Soon (≤7d) for upcoming renewals.`
+                          : statusFilter === 'archived'
+                            ? 'Archived members appear here so you can restore them anytime while keeping accounting records intact.'
+                            : statusFilter === 'suspended'
+                              ? 'Suspended members are blocked from Check-In Desk and can be restored from here.'
+                              : 'Register a new member with photo capture or import an Excel/CSV roster.'}
                       </p>
-                      {statusFilter !== 'archived' && statusFilter !== 'suspended' && (
+                      {statusFilter !== 'archived' &&
+                        statusFilter !== 'suspended' &&
+                        statusFilter !== 'expiring_tomorrow' && (
                         <button
                           type="button"
                           onClick={() => setEditingMember(null)}
@@ -524,11 +594,12 @@ export const MembersScreen: React.FC = () => {
                 </tr>
               ) : (
                 rows.map((m) => {
-                  const waUrl = buildWhatsAppUrl(
-                    m.phone,
-                    buildReminderWhatsAppMessage(m, branding),
-                    branding.whatsapp_country_code || '92'
-                  );
+                  const waMessage = isReminderQueue
+                    ? buildExpiringTomorrowWhatsAppMessage(m, branding)
+                    : buildReminderWhatsAppMessage(m, branding);
+                  const waUrl = buildWhatsAppUrl(m.phone, waMessage, countryCode);
+                  const hasPhone = hasValidWhatsAppPhone(m.phone, countryCode);
+                  const alreadyReminded = remindedIds.has(m.id);
                   const isSuspended = m.status === 'suspended';
                   const isArchived = m.status === 'archived';
                   const isRowBusy = busyRowId === m.id;
@@ -649,6 +720,53 @@ export const MembersScreen: React.FC = () => {
                           </div>
                         )}
                       </td>
+
+                      {isReminderQueue && (
+                        <td className="w-[152px] whitespace-nowrap px-2.5 py-3">
+                          {hasPhone ? (
+                            alreadyReminded ? (
+                              <span
+                                title="Reminder already opened today"
+                                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                Sent
+                              </span>
+                            ) : (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => handleMarkReminded(m.id)}
+                                className="btn-tactile inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                                Send WhatsApp
+                              </a>
+                            )
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled
+                                title="Add a valid phone number first"
+                                className="inline-flex cursor-not-allowed items-center rounded-lg border border-zinc-200 bg-zinc-100 p-1.5 text-zinc-400 dark:border-white/[0.06] dark:bg-zinc-900 dark:text-zinc-600"
+                                aria-label="WhatsApp unavailable — no phone number"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingMember(m)}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-600 transition hover:bg-amber-500/20 dark:text-amber-400"
+                              >
+                                <Phone className="h-3 w-3 shrink-0" />
+                                Add Phone
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
 
                       <td
                         className={`sticky right-0 z-10 w-[68px] border-l border-zinc-200/70 px-2.5 py-3 text-right transition-colors dark:border-white/[0.06] ${

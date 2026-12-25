@@ -47,6 +47,24 @@ export function getGymDayKey(date: Date = new Date()): string {
 }
 
 /**
+ * Returns today's calendar date (YYYY-MM-DD) in Asia/Karachi (PKT, UTC+5).
+ */
+export function getPktTodayISO(date: Date = new Date()): string {
+  const d = new Date(date.getTime() + PKT_OFFSET_MS);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Returns tomorrow's calendar date (YYYY-MM-DD) in Asia/Karachi (PKT, UTC+5).
+ */
+export function getPktTomorrowISO(date: Date = new Date()): string {
+  return addDaysISO(getPktTodayISO(date), 1);
+}
+
+/**
  * Returns the UTC start/end ISO timestamps covering a 5:00 AM PKT -> 4:59:59.999 AM PKT
  * Gym Day window, plus milliseconds remaining until the next 5:00 AM PKT rollover.
  */
@@ -108,7 +126,7 @@ export function getMonthDateBounds(yearMonth: string): { start: string; end: str
 export function getMemberEffectiveStatus(
   member: Pick<Member, 'status' | 'end_date'>,
   today = todayISO()
-): Exclude<MemberStatusFilter, 'all'> {
+): Exclude<MemberStatusFilter, 'all' | 'expiring_tomorrow'> {
   if (member.status === 'suspended') return 'suspended';
   if (member.status === 'archived') return 'archived';
   if (member.status === 'frozen') return 'frozen';

@@ -6,6 +6,7 @@ import { BrandingProvider } from '@/contexts/BrandingContext';
 import { SyncProvider } from '@/contexts/SyncContext';
 import { DashboardScreen, type NavTab } from '@/screens/DashboardScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
+import type { MemberStatusFilter } from '@/types/database';
 
 const AttendanceScreen = lazy(() =>
   import('@/screens/AttendanceScreen').then((m) => ({ default: m.AttendanceScreen }))
@@ -45,6 +46,17 @@ const ScreenFallback: React.FC = () => (
 const AuthenticatedApp: React.FC = () => {
   const { profile, loading, isOwner } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [membersFilterRequest, setMembersFilterRequest] = useState<{
+    filter: MemberStatusFilter;
+    nonce: number;
+  } | null>(null);
+
+  const handleNavigate = (tab: NavTab, memberFilter?: MemberStatusFilter) => {
+    if (tab === 'members' && memberFilter) {
+      setMembersFilterRequest({ filter: memberFilter, nonce: Date.now() });
+    }
+    setActiveTab(tab);
+  };
 
   // Enforce Owner-only route guard
   useEffect(() => {
@@ -68,9 +80,9 @@ const AuthenticatedApp: React.FC = () => {
   return (
     <AppShell activeTab={activeTab} onSelectTab={setActiveTab}>
       <Suspense fallback={<ScreenFallback />}>
-        {activeTab === 'dashboard' && <DashboardScreen onNavigate={setActiveTab} />}
+        {activeTab === 'dashboard' && <DashboardScreen onNavigate={handleNavigate} />}
         {activeTab === 'attendance' && <AttendanceScreen />}
-        {activeTab === 'members' && <MembersScreen />}
+        {activeTab === 'members' && <MembersScreen filterRequest={membersFilterRequest} />}
         {activeTab === 'plans' && <PlansFeesScreen onNavigate={setActiveTab} />}
         {activeTab === 'lockers' && <LockersScreen />}
         {activeTab === 'pos' && <PosSupplementsScreen />}

@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Palette, Save } from 'lucide-react';
+import { Check, Palette, RotateCcw, Save } from 'lucide-react';
 import { PhotoCapture } from '@/components/PhotoCapture';
 import { useBranding } from '@/contexts/BrandingContext';
 import { normalizeCurrencySymbol } from '@/lib/dateUtils';
 import type { CompressedPhotoResult } from '@/lib/imageCompression';
 import { uploadMemberPhoto } from '@/lib/supabase';
+import {
+  DEFAULT_EXPIRY_TOMORROW_TEMPLATE,
+  getWhatsAppExpiryTemplate,
+  saveWhatsAppExpiryTemplate,
+} from '@/lib/whatsapp';
 import type { BrandingSettings } from '@/types/database';
 
 const ACCENT_PRESETS = [
@@ -22,6 +27,7 @@ export const BrandingSettingsScreen: React.FC = () => {
     ...branding,
     primary_color: accentColor,
   });
+  const [waTemplate, setWaTemplate] = useState<string>(() => getWhatsAppExpiryTemplate());
   const [newLogo, setNewLogo] = useState<CompressedPhotoResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -44,6 +50,7 @@ export const BrandingSettingsScreen: React.FC = () => {
         logo_url: logoUrl,
         currency_symbol: normalizeCurrencySymbol(form.currency_symbol),
       });
+      setWaTemplate(saveWhatsAppExpiryTemplate(waTemplate));
       setNewLogo(null);
       setSavedNotice(true);
       window.setTimeout(() => setSavedNotice(false), 2500);
@@ -62,8 +69,8 @@ export const BrandingSettingsScreen: React.FC = () => {
               Club Branding &amp; Receipt Settings (Owner Only)
             </h2>
             <p className="text-xs text-zinc-500 dark:text-[#A1A1AA]">
-              Customizes dashboard identity, accent theme color, 58mm/80mm thermal receipts, and
-              WhatsApp country code.
+              Customizes club identity, accent color, 58mm/80mm receipts, and WhatsApp reminder
+              messages.
             </p>
           </div>
         </div>
@@ -187,6 +194,35 @@ export const BrandingSettingsScreen: React.FC = () => {
               onChange={(e) => setForm((f) => ({ ...f, receipt_footer: e.target.value }))}
               className="hairline-border w-full rounded-xl bg-zinc-50 px-3.5 py-2.5 text-sm dark:bg-[#18181B]"
             />
+          </div>
+
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label
+                htmlFor="wa-expiry-template"
+                className="block text-xs font-medium text-zinc-600 dark:text-[#A1A1AA]"
+              >
+                WhatsApp Renewal Reminder Message (Expiring Tomorrow)
+              </label>
+              <button
+                type="button"
+                onClick={() => setWaTemplate(DEFAULT_EXPIRY_TOMORROW_TEMPLATE)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 hover:underline dark:text-amber-400"
+              >
+                <RotateCcw className="h-3 w-3" /> Reset Default
+              </button>
+            </div>
+            <textarea
+              id="wa-expiry-template"
+              rows={3}
+              value={waTemplate}
+              onChange={(e) => setWaTemplate(e.target.value)}
+              className="hairline-border w-full rounded-xl bg-zinc-50 px-3.5 py-2.5 text-sm dark:bg-[#18181B]"
+            />
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-[#A1A1AA]">
+              Placeholders: <code>{'{name}'}</code>, <code>{'{clubName}'}</code>,{' '}
+              <code>{'{section}'}</code>, <code>{'{endDate}'}</code>, <code>{'{memberCode}'}</code>
+            </p>
           </div>
 
           <div className="hairline-t flex items-center justify-between pt-4">

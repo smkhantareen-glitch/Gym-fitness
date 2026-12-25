@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Banknote,
   CalendarClock,
   CheckCircle2,
@@ -31,6 +32,7 @@ import {
 } from '@/lib/dateUtils';
 import { buildReminderWhatsAppMessage, buildWhatsAppUrl } from '@/lib/whatsapp';
 import { fetchDashboardStats, type DashboardStats } from '@/services/dataService';
+import type { MemberStatusFilter } from '@/types/database';
 
 export type NavTab =
   | 'dashboard'
@@ -43,7 +45,7 @@ export type NavTab =
   | 'branding';
 
 interface DashboardScreenProps {
-  onNavigate: (tab: NavTab) => void;
+  onNavigate: (tab: NavTab, memberFilter?: MemberStatusFilter) => void;
 }
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) => {
@@ -142,6 +144,34 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           onClick={() => onNavigate('members')}
         />
       </div>
+
+      {/* Expiring Tomorrow (1 Day) WhatsApp Reminder Alert Card */}
+      {stats.expiringTomorrowMembers > 0 && (
+        <button
+          type="button"
+          onClick={() => onNavigate('members', 'expiring_tomorrow')}
+          className="motion-card-lift flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/[0.08] px-5 py-4 text-left transition hover:border-amber-500/60 hover:bg-amber-500/[0.12]"
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500">
+              <MessageCircle className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="tnum text-sm font-bold tracking-tight text-zinc-900 dark:text-[#F4F4F5]">
+                {stats.expiringTomorrowMembers}{' '}
+                {stats.expiringTomorrowMembers === 1 ? 'Member' : 'Members'} Expiring Tomorrow
+              </div>
+              <div className="mt-0.5 text-xs text-zinc-600 dark:text-[#A1A1AA]">
+                Open the 1-click WhatsApp reminder queue to notify them before expiry.
+              </div>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs">
+            Send Reminders
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
+        </button>
+      )}
 
       {/* Quick Operational Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -8,11 +8,18 @@ import {
   getGymDayKey,
   getGymDayWindow,
   getMemberEffectiveStatus,
+  getPktTodayISO,
+  getPktTomorrowISO,
   isMemberCheckInBlocked,
   isPermanentDeleteConfirmed,
   normalizeCurrencySymbol,
 } from '@/lib/dateUtils';
-import { buildWhatsAppUrl, formatWhatsAppNumber } from '@/lib/whatsapp';
+import {
+  buildExpiringTomorrowWhatsAppMessage,
+  buildWhatsAppUrl,
+  formatWhatsAppNumber,
+  hasValidWhatsAppPhone,
+} from '@/lib/whatsapp';
 import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
 import {
   cleanFatherName,
@@ -151,6 +158,55 @@ describe('WhatsApp wa.me Zero-Cost Reminder Links', () => {
     const url = buildWhatsAppUrl('03001234567', 'Receipt #FEE-01\nPaid: Rs. 4,500', '92');
     expect(url).toContain('https://wa.me/923001234567?text=');
     expect(url).toContain(encodeURIComponent('Receipt #FEE-01'));
+  });
+
+  it('computes PKT tomorrow date and renders Expiring Tomorrow WhatsApp template cleanly', () => {
+    // 2026-12-25 22:00 PKT === 2026-12-25T17:00:00.000Z
+    const pktEvening = new Date('2026-12-25T17:00:00.000Z');
+    expect(getPktTodayISO(pktEvening)).toBe('2026-12-25');
+    expect(getPktTomorrowISO(pktEvening)).toBe('2026-12-26');
+
+    expect(hasValidWhatsAppPhone('03001234567', '92')).toBe(true);
+    expect(hasValidWhatsAppPhone('', '92')).toBe(false);
+    expect(hasValidWhatsAppPhone('123', '92')).toBe(false);
+
+    const msg = buildExpiringTomorrowWhatsAppMessage(
+      {
+        id: 'm1',
+        member_code: 'GYM-101',
+        section: 'gym',
+        full_name: 'Hamza Khan',
+        phone: '03001234567',
+        gender: 'male',
+        status: 'active',
+        start_date: '2026-11-26',
+        end_date: '2026-12-26',
+        frozen_days: 0,
+        total_fee: 3000,
+        paid_amount: 3000,
+        due_amount: 0,
+        has_pt_addon: false,
+        client_sync_id: 'sync-1',
+        created_at: '2026-11-26T00:00:00.000Z',
+        updated_at: '2026-11-26T00:00:00.000Z',
+      },
+      {
+        id: 1,
+        gym_name: 'Yahya Fitness',
+        logo_url: null,
+        primary_color: '#F59E0B',
+        receipt_footer: 'Thank you!',
+        address: '',
+        phone: '',
+        currency_symbol: 'Rs.',
+        whatsapp_country_code: '92',
+      }
+    );
+
+    expect(msg).toContain('Assalam-o-Alaikum Hamza Khan');
+    expect(msg).toContain('Yahya Fitness');
+    expect(msg).toContain('(Gym)');
+    expect(msg).toContain('Dec 26, 2026');
   });
 });
 

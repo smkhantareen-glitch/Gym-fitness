@@ -9,6 +9,7 @@ import {
   getGymDayWindow,
   getMemberEffectiveStatus,
   getMonthDateBounds,
+  getPktTomorrowISO,
   isMemberCheckInBlocked,
   normalizeCurrencySymbol,
   normalizePhone,
@@ -139,6 +140,7 @@ export async function fetchMembersPage({
   const to = from + pageSize - 1;
   const q = search.trim();
   const today = todayISO();
+  const pktTomorrow = getPktTomorrowISO();
   const soonDate = addDaysISO(today, 7);
 
   if (canUseRemote() && supabase) {
@@ -185,6 +187,8 @@ export async function fetchMembersPage({
       query = query.eq('status', 'archived');
     } else if (status === 'expired') {
       query = query.or(`status.eq.expired,and(status.eq.active,end_date.lt.${today})`);
+    } else if (status === 'expiring_tomorrow') {
+      query = query.eq('status', 'active').eq('end_date', pktTomorrow);
     } else if (status === 'due_soon') {
       query = query.eq('status', 'active').gte('end_date', today).lte('end_date', soonDate);
     } else if (status === 'active') {
@@ -224,6 +228,8 @@ export async function fetchMembersPage({
       const eff = getMemberEffectiveStatus(m, today);
       if (status === 'all') {
         if (eff === 'archived') return false;
+      } else if (status === 'expiring_tomorrow') {
+        if (m.status !== 'active' || m.end_date !== pktTomorrow) return false;
       } else if (status === 'active') {
         if (eff !== 'active' && eff !== 'due_soon') return false;
       } else if (eff !== status) {
@@ -1623,6 +1629,7 @@ export interface SectionBreakdownPoint {
 export interface DashboardStats {
   totalMembers: number;
   activeMembers: number;
+  expiringTomorrowMembers: number;
   dueSoonMembers: number;
   frozenMembers: number;
   expiredMembers: number;
@@ -1708,6 +1715,7 @@ async function fetchLiveMembersForStats(
 export async function fetchDashboardStats(section: SectionFilter): Promise<DashboardStats> {
   const gymDay = getGymDayKey();
   const today = todayISO();
+  const pktTomorrow = getPktTomorrowISO();
   const monthStart = `${today.slice(0, 7)}-01`;
   const trendStart = addDaysISO(gymDay, -13);
 
@@ -1723,6 +1731,7 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
 
   let totalActiveRoster = 0;
   let activeMembers = 0;
+  let expiringTomorrowMembers = 0;
   let dueSoonMembers = 0;
   let frozenMembers = 0;
   let expiredMembers = 0;
@@ -1742,6 +1751,9 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
 
     totalActiveRoster++;
     if (secCounts[m.section]) secCounts[m.section].members++;
+    if (m.status === 'active' && m.end_date === pktTomorrow) {
+      expiringTomorrowMembers++;
+    }
     if (eff === 'active') activeMembers++;
     else if (eff === 'due_soon') {
       activeMembers++;
@@ -1800,6 +1812,7 @@ export async function fetchDashboardStats(section: SectionFilter): Promise<Dashb
   return {
     totalMembers: totalActiveRoster,
     activeMembers,
+    expiringTomorrowMembers,
     dueSoonMembers,
     frozenMembers,
     expiredMembers,

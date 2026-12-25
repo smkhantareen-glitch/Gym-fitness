@@ -7,6 +7,7 @@ export type MemberStatus = 'active' | 'frozen' | 'expired' | 'suspended' | 'arch
 export type MemberStatusFilter =
   | 'all'
   | 'active'
+  | 'expiring_tomorrow'
   | 'frozen'
   | 'expired'
   | 'due_soon'
