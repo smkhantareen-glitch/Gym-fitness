@@ -63,10 +63,26 @@ function resolvePublicAssetUrl(relativePath: string): string {
   return `${base}/${clean}`;
 }
 
+/**
+ * Strictly sorts numbered background filenames (`pc-bg-01`..`pc-bg-10`, `mobile-bg-01`..`mobile-bg-10`)
+ * in ascending numeric order so `01` (the captioned Yahya Fitness banner/poster) is always index 0.
+ */
+export function sortBackgroundUrlsNumerically(urls: string[]): string[] {
+  return [...urls].sort((a, b) => {
+    const ma = a.match(/(?:pc|mobile)-bg-(\d+)/i);
+    const mb = b.match(/(?:pc|mobile)-bg-(\d+)/i);
+    if (ma && mb) {
+      const diff = Number.parseInt(ma[1], 10) - Number.parseInt(mb[1], 10);
+      if (diff !== 0) return diff;
+    }
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  });
+}
+
 export function getBuiltInBackgroundUrls(): { desktop: string[]; mobile: string[] } {
   return {
-    desktop: desktopBackgroundFiles.map(resolvePublicAssetUrl),
-    mobile: mobileBackgroundFiles.map(resolvePublicAssetUrl),
+    desktop: sortBackgroundUrlsNumerically(desktopBackgroundFiles.map(resolvePublicAssetUrl)),
+    mobile: sortBackgroundUrlsNumerically(mobileBackgroundFiles.map(resolvePublicAssetUrl)),
   };
 }
 
@@ -137,8 +153,10 @@ export async function removeCustomBackgroundPhoto(id: string): Promise<void> {
 
 /**
  * Selects the ordered list of background image URLs for the current viewport
- * (`>= 768px` desktop vs `< 768px` mobile), combining built-in and custom photos
- * with graceful fallback if one orientation list is empty.
+ * (`>= 768px` desktop vs `< 768px` mobile).
+ * Built-in photos are numerically sorted first so index 0 is ALWAYS `01`
+ * (the captioned Yahya Fitness banner/poster) on app launch, followed by the
+ * rest of the collection and any custom uploaded photos.
  */
 export function selectBackgroundImagesForViewport(
   isDesktop: boolean,
@@ -149,14 +167,18 @@ export function selectBackgroundImagesForViewport(
     .filter((p) => p.target === 'both' || (isDesktop ? p.target === 'desktop' : p.target === 'mobile'))
     .map((p) => p.dataUrl);
 
-  const primaryBuiltIn = isDesktop ? builtIn.desktop : builtIn.mobile;
-  const fallbackBuiltIn = isDesktop ? builtIn.mobile : builtIn.desktop;
+  const primaryBuiltIn = sortBackgroundUrlsNumerically(
+    isDesktop ? builtIn.desktop : builtIn.mobile
+  );
+  const fallbackBuiltIn = sortBackgroundUrlsNumerically(
+    isDesktop ? builtIn.mobile : builtIn.desktop
+  );
 
-  const combined = [...matchingCustom, ...primaryBuiltIn];
+  const combined = [...primaryBuiltIn, ...matchingCustom];
   if (combined.length > 0) return combined;
 
   const fallbackCustom = customPhotos.map((p) => p.dataUrl);
-  return [...fallbackCustom, ...fallbackBuiltIn];
+  return [...fallbackBuiltIn, ...fallbackCustom];
 }
 
 function loadImageElement(file: File): Promise<HTMLImageElement> {

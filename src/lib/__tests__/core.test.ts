@@ -34,6 +34,7 @@ import {
   DEFAULT_BACKGROUND_SETTINGS,
   normalizeBackgroundSettings,
   selectBackgroundImagesForViewport,
+  sortBackgroundUrlsNumerically,
 } from '@/lib/backgrounds';
 import {
   cleanFatherName,
@@ -449,8 +450,16 @@ describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
     });
 
     const builtIn = {
-      desktop: ['/backgrounds/pc-bg-01.jpg', '/backgrounds/pc-bg-02.jpg'],
-      mobile: ['/backgrounds/mobile-bg-01.jpg'],
+      desktop: [
+        '/backgrounds/pc-bg-10.jpg',
+        '/backgrounds/pc-bg-02.jpg',
+        '/backgrounds/pc-bg-01.jpg',
+      ],
+      mobile: [
+        '/backgrounds/mobile-bg-10.jpg',
+        '/backgrounds/mobile-bg-01.jpg',
+        '/backgrounds/mobile-bg-02.jpg',
+      ],
     };
     const custom = [
       { target: 'desktop' as const, dataUrl: 'data:image/jpeg;base64,DESKTOP' },
@@ -458,16 +467,31 @@ describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
       { target: 'both' as const, dataUrl: 'data:image/jpeg;base64,BOTH' },
     ];
 
+    expect(
+      sortBackgroundUrlsNumerically([
+        'backgrounds/pc-bg-10.jpg',
+        'backgrounds/pc-bg-2.jpg',
+        'backgrounds/pc-bg-01.jpg',
+      ])
+    ).toEqual([
+      'backgrounds/pc-bg-01.jpg',
+      'backgrounds/pc-bg-2.jpg',
+      'backgrounds/pc-bg-10.jpg',
+    ]);
+
     expect(selectBackgroundImagesForViewport(true, builtIn, custom)).toEqual([
-      'data:image/jpeg;base64,DESKTOP',
-      'data:image/jpeg;base64,BOTH',
       '/backgrounds/pc-bg-01.jpg',
       '/backgrounds/pc-bg-02.jpg',
+      '/backgrounds/pc-bg-10.jpg',
+      'data:image/jpeg;base64,DESKTOP',
+      'data:image/jpeg;base64,BOTH',
     ]);
     expect(selectBackgroundImagesForViewport(false, builtIn, custom)).toEqual([
+      '/backgrounds/mobile-bg-01.jpg',
+      '/backgrounds/mobile-bg-02.jpg',
+      '/backgrounds/mobile-bg-10.jpg',
       'data:image/jpeg;base64,MOBILE',
       'data:image/jpeg;base64,BOTH',
-      '/backgrounds/mobile-bg-01.jpg',
     ]);
   });
 });

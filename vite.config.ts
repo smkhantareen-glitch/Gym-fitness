@@ -27,17 +27,24 @@ function backgroundCollectionPlugin(): Plugin {
     } catch {
       entries = [];
     }
-    const naturalSort = (a: string, b: string) =>
-      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    const numericBgSort = (a: string, b: string) => {
+      const ma = a.match(/(?:pc|mobile)-bg-(\d+)/i);
+      const mb = b.match(/(?:pc|mobile)-bg-(\d+)/i);
+      if (ma && mb) {
+        const diff = Number.parseInt(ma[1], 10) - Number.parseInt(mb[1], 10);
+        if (diff !== 0) return diff;
+      }
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    };
 
     const desktopBackgroundFiles = entries
       .filter((f) => /^pc-bg-.*\.(jpe?g|png)$/i.test(f))
-      .sort(naturalSort)
+      .sort(numericBgSort)
       .map((f) => `backgrounds/${f}`);
 
     const mobileBackgroundFiles = entries
       .filter((f) => /^mobile-bg-.*\.(jpe?g|png)$/i.test(f))
-      .sort(naturalSort)
+      .sort(numericBgSort)
       .map((f) => `backgrounds/${f}`);
 
     return { desktopBackgroundFiles, mobileBackgroundFiles };
