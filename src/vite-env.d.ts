@@ -13,6 +13,9 @@ interface ImportMeta {
 interface DesktopAppBridge {
   isElectron: boolean;
   platform: string;
+  openExternalAuthUrl: (url: string) => Promise<boolean>;
+  consumePendingAuthCallback: () => Promise<string | null>;
+  onAuthCallback: (listener: (url: string) => void) => () => void;
 }
 
 interface Window {

@@ -1,6 +1,74 @@
 import { Capacitor } from '@capacitor/core';
 
 const LIVE_WEB_FALLBACK_URL = 'https://smkhantareen-glitch.github.io/Gym-fitness/';
+export const ELECTRON_OAUTH_REDIRECT_URL = 'yahyafitness://login-callback';
+export const ANDROID_OAUTH_REDIRECT_URL = 'com.yahyafitness.app://login-callback';
+
+export interface ParsedOAuthCallback {
+  code: string | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+  error: string | null;
+  errorDescription: string | null;
+  isRecovery: boolean;
+}
+
+/**
+ * Returns true if the URL is an expected native OAuth callback deep link
+ * for either Electron (`yahyafitness://login-callback`) or Android (`com.yahyafitness.app://login-callback`).
+ */
+export function isNativeOAuthCallbackUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const proto = parsed.protocol.toLowerCase();
+    const host = parsed.hostname.toLowerCase();
+    return (
+      (proto === 'yahyafitness:' || proto === 'com.yahyafitness.app:') &&
+      host === 'login-callback'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Parses PKCE authorization `code`, implicit hash tokens, recovery flag, or OAuth error
+ * from a native deep-link or web redirect callback URL.
+ */
+export function parseOAuthCallbackUrl(rawUrl: string): ParsedOAuthCallback {
+  try {
+    const parsed = new URL(rawUrl);
+    const searchParams = parsed.searchParams;
+    const rawHash = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash;
+    const hashParams = new URLSearchParams(rawHash);
+
+    const code = searchParams.get('code') || hashParams.get('code');
+    const accessToken = hashParams.get('access_token') || searchParams.get('access_token');
+    const refreshToken = hashParams.get('refresh_token') || searchParams.get('refresh_token');
+    const error = searchParams.get('error') || hashParams.get('error');
+    const errorDescription =
+      searchParams.get('error_description') || hashParams.get('error_description');
+    const type = (searchParams.get('type') || hashParams.get('type') || '').toLowerCase();
+
+    return {
+      code: code?.trim() || null,
+      accessToken: accessToken?.trim() || null,
+      refreshToken: refreshToken?.trim() || null,
+      error: error?.trim() || null,
+      errorDescription: errorDescription?.trim() || null,
+      isRecovery: type === 'recovery',
+    };
+  } catch {
+    return {
+      code: null,
+      accessToken: null,
+      refreshToken: null,
+      error: null,
+      errorDescription: null,
+      isRecovery: false,
+    };
+  }
+}
 
 /**
  * Returns true when running inside the Electron Windows/Desktop wrapper.

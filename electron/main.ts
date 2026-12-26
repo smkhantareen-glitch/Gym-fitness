@@ -1,5 +1,10 @@
-import { app, BrowserWindow, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import path from 'node:path';
+
+const PROTOCOL_SCHEME = 'yahyafitness';
+const PROTOCOL_CALLBACK_HOST = 'login-callback';
+const SUPABASE_AUTH_HOST = 'mzzbbrvodvwiqpbduxbx.supabase.co';
+const SUPABASE_AUTH_PATH = '/auth/v1/authorize';
 
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   'wa.me',
@@ -8,23 +13,93 @@ const ALLOWED_EXTERNAL_HOSTS = new Set([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
+let pendingAuthCallbackUrl: string | null = null;
 
-// Enforce single desktop instance
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
-  app.quit();
+function isAllowedOAuthAuthorizeUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.toLowerCase() === SUPABASE_AUTH_HOST &&
+      parsed.pathname === SUPABASE_AUTH_PATH
+    );
+  } catch {
+    return false;
+  }
 }
 
 function isAllowedExternalUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    if (ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return true;
+    }
+    return isAllowedOAuthAuthorizeUrl(rawUrl);
+  } catch {
+    return false;
+  }
+}
+
+function isValidAuthCallbackUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
     return (
-      parsed.protocol === 'https:' &&
-      ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase())
+      parsed.protocol.toLowerCase() === `${PROTOCOL_SCHEME}:` &&
+      parsed.hostname.toLowerCase() === PROTOCOL_CALLBACK_HOST
     );
   } catch {
     return false;
   }
+}
+
+function extractAuthCallbackFromArgv(argv: string[]): string | null {
+  for (const arg of argv) {
+    if (typeof arg === 'string' && isValidAuthCallbackUrl(arg)) {
+      return arg;
+    }
+  }
+  return null;
+}
+
+function focusMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function dispatchAuthCallback(rawUrl: string): void {
+  if (!isValidAuthCallbackUrl(rawUrl)) return;
+  focusMainWindow();
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.send('auth:oauth-callback', rawUrl);
+  } else {
+    pendingAuthCallbackUrl = rawUrl;
+  }
+}
+
+// Register yahyafitness:// custom protocol for system-browser OAuth PKCE callbacks
+if (process.defaultApp) {
+  if (process.argv.length >= 2) {
+    app.setAsDefaultProtocolClient(PROTOCOL_SCHEME, process.execPath, [
+      path.resolve(process.argv[1]),
+    ]);
+  }
+} else {
+  app.setAsDefaultProtocolClient(PROTOCOL_SCHEME);
+}
+
+// Capture any cold-launch deep link argument before single-instance check
+const initialCallbackUrl = extractAuthCallbackFromArgv(process.argv);
+if (initialCallbackUrl) {
+  pendingAuthCallbackUrl = initialCallbackUrl;
+}
+
+// Enforce single desktop instance so protocol callbacks always route to the active window
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
 }
 
 function createMainWindow(): void {
@@ -55,6 +130,14 @@ function createMainWindow(): void {
     mainWindow?.show();
   });
 
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (pendingAuthCallbackUrl && mainWindow && !mainWindow.isDestroyed()) {
+      const urlToDeliver = pendingAuthCallbackUrl;
+      pendingAuthCallbackUrl = null;
+      mainWindow.webContents.send('auth:oauth-callback', urlToDeliver);
+    }
+  });
+
   // Block DevTools keyboard shortcuts in packaged production builds
   if (isProd) {
     mainWindow.webContents.on('before-input-event', (event, input) => {
@@ -68,7 +151,7 @@ function createMainWindow(): void {
     });
   }
 
-  // Strictly allow only WhatsApp HTTPS URLs to open in the OS browser
+  // Strictly allow only WhatsApp HTTPS URLs and the verified Supabase OAuth authorize URL
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isAllowedExternalUrl(url)) {
       void shell.openExternal(url);
@@ -102,11 +185,34 @@ function createMainWindow(): void {
   });
 }
 
-app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+// Safe IPC for renderer to open the verified Supabase OAuth URL in the system browser
+ipcMain.handle('auth:open-external-oauth', async (_event, rawUrl: unknown) => {
+  if (typeof rawUrl !== 'string' || !isAllowedOAuthAuthorizeUrl(rawUrl)) {
+    return false;
   }
+  await shell.openExternal(rawUrl);
+  return true;
+});
+
+ipcMain.handle('auth:consume-pending-callback', () => {
+  const url = pendingAuthCallbackUrl;
+  pendingAuthCallbackUrl = null;
+  return url;
+});
+
+// Windows / Linux deep-link handoff via second-instance argv
+app.on('second-instance', (_event, argv) => {
+  focusMainWindow();
+  const callbackUrl = extractAuthCallbackFromArgv(argv);
+  if (callbackUrl) {
+    dispatchAuthCallback(callbackUrl);
+  }
+});
+
+// macOS / protocol-event handoff
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  dispatchAuthCallback(url);
 });
 
 app.whenReady().then(() => {

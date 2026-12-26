@@ -2,6 +2,11 @@ appId: com.yahyafitness.app
 productName: Yahya Fitness
 copyright: Copyright © 2026 Yahya Fitness
 
+protocols:
+  - name: Yahya Fitness
+    schemes:
+      - yahyafitness
+
 npmRebuild: false
 nodeGypRebuild: false
 

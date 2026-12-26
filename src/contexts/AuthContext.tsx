@@ -1,12 +1,19 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
+import { Browser as CapBrowser } from '@capacitor/browser';
 import {
   clearSignedPhotoCache,
   isSupabaseConfigured,
   supabase,
 } from '@/lib/supabase';
 import {
+  ANDROID_OAUTH_REDIRECT_URL,
+  ELECTRON_OAUTH_REDIRECT_URL,
   getPasswordResetRedirectUrl,
-  isStandardWebPlatform,
+  isCapacitorNative,
+  isElectronDesktop,
+  isNativeOAuthCallbackUrl,
+  parseOAuthCallbackUrl,
   toFriendlyAuthError,
 } from '@/lib/platform';
 import {
@@ -105,6 +112,7 @@ interface AuthContextValue {
   isPasswordRecovery: boolean;
   authNotice: string | null;
   clearAuthNotice: () => void;
+  oauthResetTick: number;
   activeSection: SectionFilter;
   setActiveSection: (sec: SectionFilter) => void;
   writableSection: Section;
@@ -125,8 +133,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [ownerSection, setOwnerSection] = useState<SectionFilter>('all');
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => hasRecoveryUrlHint());
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [oauthResetTick, setOauthResetTick] = useState(0);
+  const handledOAuthKeysRef = useRef<Set<string>>(new Set());
 
   const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
+  const bumpOAuthReset = useCallback(() => setOauthResetTick((n) => n + 1), []);
 
   useEffect(() => {
     let active = true;
@@ -241,11 +252,129 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     });
 
+    // Complete PKCE or hash-token OAuth callback delivered via Electron protocol or Android deep link
+    const handleNativeOAuthCallback = async (rawUrl: string) => {
+      if (!supabase || !isNativeOAuthCallbackUrl(rawUrl)) return;
+      const parsed = parseOAuthCallbackUrl(rawUrl);
+
+      const dedupeKey = parsed.code || parsed.accessToken || rawUrl;
+      if (handledOAuthKeysRef.current.has(dedupeKey)) {
+        return;
+      }
+      handledOAuthKeysRef.current.add(dedupeKey);
+
+      try {
+        if (parsed.error || parsed.errorDescription) {
+          const desc = (parsed.errorDescription || parsed.error || '').toLowerCase();
+          if (active && !desc.includes('access_denied') && !desc.includes('cancel')) {
+            setAuthNotice(
+              toFriendlyAuthError(
+                parsed.errorDescription || parsed.error,
+                'Unable to complete Google sign-in. Please try again.'
+              )
+            );
+          }
+          return;
+        }
+
+        if (parsed.code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(parsed.code);
+          if (error) {
+            if (active) {
+              setAuthNotice(
+                toFriendlyAuthError(error, 'Unable to complete Google sign-in. Please try again.')
+              );
+            }
+            return;
+          }
+          if (data.session?.user && active) {
+            await loadRemoteProfile(data.session.user.id, data.session.user.email || '');
+          }
+          return;
+        }
+
+        if (parsed.accessToken && parsed.refreshToken) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: parsed.accessToken,
+            refresh_token: parsed.refreshToken,
+          });
+          if (error) {
+            if (active) {
+              setAuthNotice(
+                toFriendlyAuthError(error, 'Unable to complete Google sign-in. Please try again.')
+              );
+            }
+            return;
+          }
+          if (data.session?.user && active) {
+            await loadRemoteProfile(data.session.user.id, data.session.user.email || '');
+          }
+        }
+      } catch (err) {
+        if (active) {
+          setAuthNotice(
+            toFriendlyAuthError(err, 'Unable to complete Google sign-in. Please try again.')
+          );
+        }
+      } finally {
+        if (active) {
+          bumpOAuthReset();
+        }
+      }
+    };
+
+    // 1. Electron Windows (.exe) custom protocol callback listener (yahyafitness://login-callback)
+    let unsubscribeElectron: (() => void) | undefined;
+    if (isElectronDesktop() && window.desktopApp?.onAuthCallback) {
+      unsubscribeElectron = window.desktopApp.onAuthCallback((url) => {
+        void handleNativeOAuthCallback(url);
+      });
+      if (window.desktopApp.consumePendingAuthCallback) {
+        void window.desktopApp.consumePendingAuthCallback().then((pendingUrl) => {
+          if (pendingUrl && active) {
+            void handleNativeOAuthCallback(pendingUrl);
+          }
+        });
+      }
+    }
+
+    // 2. Capacitor Android (.apk) deep-link & Custom Tab listeners (com.yahyafitness.app://login-callback)
+    let appUrlHandle: { remove: () => Promise<void> } | null = null;
+    let browserFinishHandle: { remove: () => Promise<void> } | null = null;
+    if (isCapacitorNative()) {
+      void CapApp.addListener('appUrlOpen', ({ url }) => {
+        if (!url || !isNativeOAuthCallbackUrl(url)) return;
+        void CapBrowser.close().catch(() => {});
+        void handleNativeOAuthCallback(url);
+      }).then((handle) => {
+        if (active) {
+          appUrlHandle = handle;
+        } else {
+          void handle.remove();
+        }
+      });
+
+      void CapBrowser.addListener('browserFinished', () => {
+        if (active) {
+          bumpOAuthReset();
+        }
+      }).then((handle) => {
+        if (active) {
+          browserFinishHandle = handle;
+        } else {
+          void handle.remove();
+        }
+      });
+    }
+
     return () => {
       active = false;
       subscription.unsubscribe();
+      unsubscribeElectron?.();
+      void appUrlHandle?.remove();
+      void browserFinishHandle?.remove();
     };
-  }, []);
+  }, [bumpOAuthReset]);
 
   const isOwner = profile?.role === 'owner';
 
@@ -298,12 +427,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async () => {
     setAuthNotice(null);
-    if (!isStandardWebPlatform()) {
-      throw new Error('Google sign-in is only available in a web browser.');
-    }
     if (!isSupabaseConfigured || !supabase) {
       throw new Error('Sign-in is currently unavailable right now. Please try again.');
     }
+
+    // Electron Windows (.exe): system browser + yahyafitness://login-callback
+    if (isElectronDesktop()) {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: ELECTRON_OAUTH_REDIRECT_URL,
+          skipBrowserRedirect: true,
+        },
+      });
+      if (error || !data?.url) {
+        throw new Error(toFriendlyAuthError(error, 'Unable to open Google sign-in right now.'));
+      }
+      const opened = await window.desktopApp?.openExternalAuthUrl?.(data.url);
+      if (!opened) {
+        throw new Error('Unable to open Google sign-in in your browser. Please try again.');
+      }
+      return;
+    }
+
+    // Capacitor Android (.apk): Custom Tab + com.yahyafitness.app://login-callback
+    if (isCapacitorNative()) {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: ANDROID_OAUTH_REDIRECT_URL,
+          skipBrowserRedirect: true,
+        },
+      });
+      if (error || !data?.url) {
+        throw new Error(toFriendlyAuthError(error, 'Unable to open Google sign-in right now.'));
+      }
+      await CapBrowser.open({ url: data.url });
+      return;
+    }
+
+    // Standard Web / PWA
     const redirectTo = `${window.location.origin}${window.location.pathname}`;
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -402,6 +565,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isPasswordRecovery,
         authNotice,
         clearAuthNotice,
+        oauthResetTick,
         activeSection,
         setActiveSection,
         writableSection,

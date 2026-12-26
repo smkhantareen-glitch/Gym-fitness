@@ -25,7 +25,11 @@ import {
   normalizeWhatsAppPhone,
 } from '@/lib/whatsapp';
 import { extractMemberPhotoPath, sanitizeSupabaseUrl } from '@/lib/supabase';
-import { toFriendlyAuthError } from '@/lib/platform';
+import {
+  isNativeOAuthCallbackUrl,
+  parseOAuthCallbackUrl,
+  toFriendlyAuthError,
+} from '@/lib/platform';
 import {
   cleanFatherName,
   cleanOptionalPhone,
@@ -387,5 +391,39 @@ describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
     expect(cases[2]).toBe(
       'Access denied. Only authorized staff and owner accounts can sign in.'
     );
+  });
+
+  it('validates and parses Electron and Android PKCE OAuth deep-link callback URLs', () => {
+    expect(isNativeOAuthCallbackUrl('yahyafitness://login-callback?code=pkce-123')).toBe(true);
+    expect(isNativeOAuthCallbackUrl('com.yahyafitness.app://login-callback?code=pkce-456')).toBe(
+      true
+    );
+    expect(isNativeOAuthCallbackUrl('https://evil.example.com/login-callback?code=bad')).toBe(
+      false
+    );
+    expect(isNativeOAuthCallbackUrl('yahyafitness://other-host?code=bad')).toBe(false);
+
+    const pkce = parseOAuthCallbackUrl('yahyafitness://login-callback?code=abc-999');
+    expect(pkce).toEqual({
+      code: 'abc-999',
+      accessToken: null,
+      refreshToken: null,
+      error: null,
+      errorDescription: null,
+      isRecovery: false,
+    });
+
+    const hashTokens = parseOAuthCallbackUrl(
+      'com.yahyafitness.app://login-callback#access_token=tok1&refresh_token=ref2'
+    );
+    expect(hashTokens.accessToken).toBe('tok1');
+    expect(hashTokens.refreshToken).toBe('ref2');
+    expect(hashTokens.code).toBeNull();
+
+    const cancelled = parseOAuthCallbackUrl(
+      'com.yahyafitness.app://login-callback?error=access_denied&error_description=User+cancelled'
+    );
+    expect(cancelled.error).toBe('access_denied');
+    expect(cancelled.errorDescription).toBe('User cancelled');
   });
 });

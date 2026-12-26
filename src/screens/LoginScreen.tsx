@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -14,7 +14,7 @@ import {
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { isStandardWebPlatform, toFriendlyAuthError } from '@/lib/platform';
+import { toFriendlyAuthError } from '@/lib/platform';
 
 type AuthView = 'signin' | 'forgot';
 
@@ -51,6 +51,7 @@ export const LoginScreen: React.FC = () => {
     isPasswordRecovery,
     authNotice,
     clearAuthNotice,
+    oauthResetTick,
   } = useAuth();
   const { branding, accentColor, accentFg } = useBranding();
 
@@ -80,9 +81,9 @@ export const LoginScreen: React.FC = () => {
     setGoogleLoading(false);
   };
 
-  // Reset Google redirecting state if user navigates back (bfcache/pageshow) or returns to tab
+  // Reset Google redirecting state if user navigates back (pageshow), returns focus from system browser, or cancels
   useEffect(() => {
-    const handlePageShow = () => {
+    const handleReset = () => {
       clearGoogleLoading();
     };
     const handleVisibility = () => {
@@ -90,10 +91,12 @@ export const LoginScreen: React.FC = () => {
         clearGoogleLoading();
       }
     };
-    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('pageshow', handleReset);
+    window.addEventListener('focus', handleReset);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
-      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('pageshow', handleReset);
+      window.removeEventListener('focus', handleReset);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (googleTimeoutRef.current !== null) {
         window.clearTimeout(googleTimeoutRef.current);
@@ -101,11 +104,14 @@ export const LoginScreen: React.FC = () => {
     };
   }, []);
 
-  // Continue with Google is strictly Web/PWA only (hidden on Electron .exe and Capacitor Android .apk)
-  const showGoogleButton = useMemo(
-    () => isStandardWebPlatform() && !isDemoMode,
-    [isDemoMode]
-  );
+  useEffect(() => {
+    if (oauthResetTick > 0) {
+      clearGoogleLoading();
+    }
+  }, [oauthResetTick]);
+
+  // Show Continue with Google across Web/PWA, Electron Windows (.exe), and Android (.apk)
+  const showGoogleButton = !isDemoMode;
 
   const displayError = error || authNotice;
 
@@ -534,7 +540,7 @@ export const LoginScreen: React.FC = () => {
               </button>
             </form>
 
-            {/* Web/PWA-only Continue with Google (strictly hidden on Electron .exe & Capacitor Android .apk) */}
+            {/* Continue with Google across Web/PWA, Electron Windows (.exe), and Android (.apk) */}
             {showGoogleButton && (
               <>
                 <div className="flex items-center gap-3">
