@@ -21,3 +21,8 @@ interface DesktopAppBridge {
 interface Window {
   desktopApp?: DesktopAppBridge;
 }
+
+declare module 'virtual:background-collection' {
+  export const desktopBackgroundFiles: string[];
+  export const mobileBackgroundFiles: string[];
+}

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { RotatingBackground } from '@/components/RotatingBackground';
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
@@ -53,7 +54,7 @@ export const LoginScreen: React.FC = () => {
     clearAuthNotice,
     oauthResetTick,
   } = useAuth();
-  const { branding, accentColor, accentFg } = useBranding();
+  const { branding, accentColor, accentFg, bgSettings } = useBranding();
 
   const [view, setView] = useState<AuthView>('signin');
   const [email, setEmail] = useState('');
@@ -228,8 +229,19 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="surface-canvas flex min-h-screen items-center justify-center px-4 py-8">
-      <div className="surface-card motion-modal w-full max-w-md space-y-6 rounded-3xl p-7 shadow-2xl">
+    <div
+      className={`relative flex min-h-screen items-center justify-center px-4 py-8 ${
+        bgSettings.enabled ? 'bg-[#09090B]' : 'surface-canvas'
+      }`}
+    >
+      <RotatingBackground variant="login" />
+      <div
+        className={`motion-modal relative z-10 w-full max-w-md space-y-6 rounded-3xl p-7 shadow-2xl ${
+          bgSettings.enabled
+            ? 'dark border border-white/[0.12] bg-[#111114]/82 text-[#F4F4F5] backdrop-blur-xl'
+            : 'surface-card'
+        }`}
+      >
         {/* Brand Logo */}
         <div className="text-center">
           <div className="mx-auto mb-3.5 h-14 w-14 overflow-hidden rounded-full border-0 bg-transparent p-0">

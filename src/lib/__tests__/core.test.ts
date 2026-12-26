@@ -31,6 +31,11 @@ import {
   toFriendlyAuthError,
 } from '@/lib/platform';
 import {
+  DEFAULT_BACKGROUND_SETTINGS,
+  normalizeBackgroundSettings,
+  selectBackgroundImagesForViewport,
+} from '@/lib/backgrounds';
+import {
   cleanFatherName,
   cleanOptionalPhone,
   collapseSpaces,
@@ -425,5 +430,44 @@ describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
     );
     expect(cancelled.error).toBe('access_denied');
     expect(cancelled.errorDescription).toBe('User cancelled');
+  });
+
+  it('normalizes background collection settings and selects viewport-matched photos', () => {
+    expect(normalizeBackgroundSettings(null)).toEqual(DEFAULT_BACKGROUND_SETTINGS);
+    expect(
+      normalizeBackgroundSettings({
+        enabled: false,
+        intervalSeconds: 60,
+        loginDarkness: 120,
+        appDarkness: 40,
+      })
+    ).toEqual({
+      enabled: false,
+      intervalSeconds: 60,
+      loginDarkness: 90,
+      appDarkness: 75,
+    });
+
+    const builtIn = {
+      desktop: ['/backgrounds/pc-bg-01.jpg', '/backgrounds/pc-bg-02.jpg'],
+      mobile: ['/backgrounds/mobile-bg-01.jpg'],
+    };
+    const custom = [
+      { target: 'desktop' as const, dataUrl: 'data:image/jpeg;base64,DESKTOP' },
+      { target: 'mobile' as const, dataUrl: 'data:image/jpeg;base64,MOBILE' },
+      { target: 'both' as const, dataUrl: 'data:image/jpeg;base64,BOTH' },
+    ];
+
+    expect(selectBackgroundImagesForViewport(true, builtIn, custom)).toEqual([
+      'data:image/jpeg;base64,DESKTOP',
+      'data:image/jpeg;base64,BOTH',
+      '/backgrounds/pc-bg-01.jpg',
+      '/backgrounds/pc-bg-02.jpg',
+    ]);
+    expect(selectBackgroundImagesForViewport(false, builtIn, custom)).toEqual([
+      'data:image/jpeg;base64,MOBILE',
+      'data:image/jpeg;base64,BOTH',
+      '/backgrounds/mobile-bg-01.jpg',
+    ]);
   });
 });

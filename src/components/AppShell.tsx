@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { ModalPortal } from '@/components/ModalPortal';
+import { RotatingBackground } from '@/components/RotatingBackground';
 import { SecureImage } from '@/components/SecureImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
@@ -61,7 +62,7 @@ const SECTION_OPTIONS: Array<[SectionFilter, string]> = [
 
 export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, children }) => {
   const { profile, isOwner, activeSection, setActiveSection, signOut, isDemoMode } = useAuth();
-  const { branding, accentColor, accentFg, theme, toggleTheme } = useBranding();
+  const { branding, accentColor, accentFg, theme, toggleTheme, bgSettings } = useBranding();
   const { isOnline, isSyncing, pendingCount, failedCount, triggerSyncNow } = useSync();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signOutWarnOpen, setSignOutWarnOpen] = useState(false);
@@ -88,9 +89,15 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
   };
 
   return (
-    <div className="surface-canvas flex min-h-screen text-zinc-900 dark:text-[#F4F4F5]">
+    <div
+      className={`relative flex min-h-screen text-zinc-900 dark:text-[#F4F4F5] ${
+        bgSettings.enabled ? '' : 'surface-canvas'
+      }`}
+    >
+      <RotatingBackground variant="app" />
+
       {/* Desktop Obsidian Sidebar (Pinned to Viewport) */}
-      <aside className="hairline-r sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-white dark:bg-[#111114] lg:flex">
+      <aside className="hairline-r sticky top-0 z-20 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-white dark:bg-[#111114] lg:flex">
         <SidebarContent
           branding={branding}
           accentColor={accentColor}
@@ -136,7 +143,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeTab, onSelectTab, chil
       )}
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
         <header className="hairline-b sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 bg-white/85 px-4 py-3 backdrop-blur-md dark:bg-[#09090B]/85 lg:px-6">
           <div className="flex min-w-0 items-center gap-3">

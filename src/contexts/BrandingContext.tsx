@@ -1,6 +1,18 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { DEFAULT_BRANDING } from '@/db/dexie';
+import {
+  DEFAULT_BACKGROUND_SETTINGS,
+  loadBackgroundSettings,
+  loadCustomBackgroundPhotos,
+  processCustomBackgroundFile,
+  removeCustomBackgroundPhoto,
+  saveBackgroundSettings,
+  saveCustomBackgroundPhoto,
+  type BackgroundOrientationTarget,
+  type BackgroundSettings,
+  type CustomBackgroundPhoto,
+} from '@/lib/backgrounds';
 import { normalizeCurrencySymbol } from '@/lib/dateUtils';
 import { fetchBrandingSettings, saveBrandingSettings } from '@/services/dataService';
 import type { BrandingSettings } from '@/types/database';
@@ -33,6 +45,15 @@ interface BrandingContextValue {
   refreshBranding: () => Promise<void>;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
+  bgSettings: BackgroundSettings;
+  customBackgrounds: CustomBackgroundPhoto[];
+  updateBgSettings: (patch: Partial<BackgroundSettings>) => void;
+  resetBgSettings: () => void;
+  addCustomBackground: (
+    file: File,
+    target?: BackgroundOrientationTarget | 'auto'
+  ) => Promise<CustomBackgroundPhoto>;
+  deleteCustomBackground: (id: string) => Promise<void>;
 }
 
 const BrandingContext = createContext<BrandingContextValue | null>(null);
@@ -44,6 +65,41 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const saved = localStorage.getItem(THEME_KEY);
     return saved === 'light' ? 'light' : 'dark';
   });
+  const [bgSettings, setBgSettings] = useState<BackgroundSettings>(() => loadBackgroundSettings());
+  const [customBackgrounds, setCustomBackgrounds] = useState<CustomBackgroundPhoto[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void loadCustomBackgroundPhotos().then((list) => {
+      if (active) setCustomBackgrounds(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateBgSettings = useCallback((patch: Partial<BackgroundSettings>) => {
+    setBgSettings((prev) => saveBackgroundSettings({ ...prev, ...patch }));
+  }, []);
+
+  const resetBgSettings = useCallback(() => {
+    setBgSettings(saveBackgroundSettings(DEFAULT_BACKGROUND_SETTINGS));
+  }, []);
+
+  const addCustomBackground = useCallback(
+    async (file: File, target: BackgroundOrientationTarget | 'auto' = 'auto') => {
+      const processed = await processCustomBackgroundFile(file, target);
+      await saveCustomBackgroundPhoto(processed);
+      setCustomBackgrounds((prev) => [processed, ...prev.filter((p) => p.id !== processed.id)]);
+      return processed;
+    },
+    []
+  );
+
+  const deleteCustomBackground = useCallback(async (id: string) => {
+    await removeCustomBackgroundPhoto(id);
+    setCustomBackgrounds((prev) => prev.filter((p) => p.id !== id));
+  }, []);
 
   const accentColor = resolveAccentColor(branding.primary_color);
   const accentFg = getReadableForeground(accentColor);
@@ -107,6 +163,12 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         refreshBranding,
         theme,
         toggleTheme,
+        bgSettings,
+        customBackgrounds,
+        updateBgSettings,
+        resetBgSettings,
+        addCustomBackground,
+        deleteCustomBackground,
       }}
     >
       {children}

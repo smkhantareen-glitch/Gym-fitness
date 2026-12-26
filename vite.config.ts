@@ -1,15 +1,69 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const isNativeBundle = process.env.ELECTRON === 'true' || process.env.CAPACITOR === 'true';
 const basePath = isNativeBundle ? './' : '/Gym-fitness/';
 
+/**
+ * Auto-discovers desktop (`pc-bg-*`) and mobile (`mobile-bg-*`) background photos
+ * inside `public/backgrounds/` at dev/build time so they work 100% offline across
+ * GitHub Pages, Electron Windows (.exe), and Capacitor Android (.apk).
+ */
+function backgroundCollectionPlugin(): Plugin {
+  const virtualId = 'virtual:background-collection';
+  const resolvedId = '\0' + virtualId;
+  const bgDir = path.resolve(__dirname, 'public/backgrounds');
+
+  const scanBackgrounds = () => {
+    let entries: string[] = [];
+    try {
+      if (fs.existsSync(bgDir)) {
+        entries = fs.readdirSync(bgDir);
+      }
+    } catch {
+      entries = [];
+    }
+    const naturalSort = (a: string, b: string) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+    const desktopBackgroundFiles = entries
+      .filter((f) => /^pc-bg-.*\.(jpe?g|png)$/i.test(f))
+      .sort(naturalSort)
+      .map((f) => `backgrounds/${f}`);
+
+    const mobileBackgroundFiles = entries
+      .filter((f) => /^mobile-bg-.*\.(jpe?g|png)$/i.test(f))
+      .sort(naturalSort)
+      .map((f) => `backgrounds/${f}`);
+
+    return { desktopBackgroundFiles, mobileBackgroundFiles };
+  };
+
+  return {
+    name: 'yahya-background-collection',
+    resolveId(id) {
+      if (id === virtualId) return resolvedId;
+      return null;
+    },
+    load(id) {
+      if (id !== resolvedId) return null;
+      const { desktopBackgroundFiles, mobileBackgroundFiles } = scanBackgrounds();
+      return [
+        `export const desktopBackgroundFiles = ${JSON.stringify(desktopBackgroundFiles)};`,
+        `export const mobileBackgroundFiles = ${JSON.stringify(mobileBackgroundFiles)};`,
+      ].join('\n');
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
+    backgroundCollectionPlugin(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -44,7 +98,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,woff2}'],
         navigateFallback: '/Gym-fitness/index.html',
       },
     }),
