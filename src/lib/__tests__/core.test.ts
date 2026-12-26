@@ -451,14 +451,14 @@ describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
 
     const builtIn = {
       desktop: [
-        '/backgrounds/pc-bg-10.jpg',
-        '/backgrounds/pc-bg-02.jpg',
-        '/backgrounds/pc-bg-01.jpg',
+        '/backgrounds/pc-bg-10.webp',
+        '/backgrounds/pc-bg-02.webp',
+        '/backgrounds/pc-bg-01.webp',
       ],
       mobile: [
-        '/backgrounds/mobile-bg-10.jpg',
-        '/backgrounds/mobile-bg-01.jpg',
-        '/backgrounds/mobile-bg-02.jpg',
+        '/backgrounds/mobile-bg-10.webp',
+        '/backgrounds/mobile-bg-01.webp',
+        '/backgrounds/mobile-bg-02.webp',
       ],
     };
     const custom = [
@@ -469,27 +469,27 @@ describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
 
     expect(
       sortBackgroundUrlsNumerically([
-        'backgrounds/pc-bg-10.jpg',
-        'backgrounds/pc-bg-2.jpg',
-        'backgrounds/pc-bg-01.jpg',
+        'backgrounds/pc-bg-10.webp',
+        'backgrounds/pc-bg-2.webp',
+        'backgrounds/pc-bg-01.webp',
       ])
     ).toEqual([
-      'backgrounds/pc-bg-01.jpg',
-      'backgrounds/pc-bg-2.jpg',
-      'backgrounds/pc-bg-10.jpg',
+      'backgrounds/pc-bg-01.webp',
+      'backgrounds/pc-bg-2.webp',
+      'backgrounds/pc-bg-10.webp',
     ]);
 
     expect(selectBackgroundImagesForViewport(true, builtIn, custom)).toEqual([
-      '/backgrounds/pc-bg-01.jpg',
-      '/backgrounds/pc-bg-02.jpg',
-      '/backgrounds/pc-bg-10.jpg',
+      '/backgrounds/pc-bg-01.webp',
+      '/backgrounds/pc-bg-02.webp',
+      '/backgrounds/pc-bg-10.webp',
       'data:image/jpeg;base64,DESKTOP',
       'data:image/jpeg;base64,BOTH',
     ]);
     expect(selectBackgroundImagesForViewport(false, builtIn, custom)).toEqual([
-      '/backgrounds/mobile-bg-01.jpg',
-      '/backgrounds/mobile-bg-02.jpg',
-      '/backgrounds/mobile-bg-10.jpg',
+      '/backgrounds/mobile-bg-01.webp',
+      '/backgrounds/mobile-bg-02.webp',
+      '/backgrounds/mobile-bg-10.webp',
       'data:image/jpeg;base64,MOBILE',
       'data:image/jpeg;base64,BOTH',
     ]);

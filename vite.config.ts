@@ -38,12 +38,12 @@ function backgroundCollectionPlugin(): Plugin {
     };
 
     const desktopBackgroundFiles = entries
-      .filter((f) => /^pc-bg-.*\.(jpe?g|png)$/i.test(f))
+      .filter((f) => /^pc-bg-.*\.(webp|jpe?g|png)$/i.test(f))
       .sort(numericBgSort)
       .map((f) => `backgrounds/${f}`);
 
     const mobileBackgroundFiles = entries
-      .filter((f) => /^mobile-bg-.*\.(jpe?g|png)$/i.test(f))
+      .filter((f) => /^mobile-bg-.*\.(webp|jpe?g|png)$/i.test(f))
       .sort(numericBgSort)
       .map((f) => `backgrounds/${f}`);
 
@@ -105,8 +105,25 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['backgrounds/**'],
         navigateFallback: '/Gym-fitness/index.html',
+        runtimeCaching: [
+          {
+            urlPattern: /\/backgrounds\/.*\.(?:webp|png|jpe?g)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'yahya-club-backgrounds-v1',
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
       },
     }),
   ],

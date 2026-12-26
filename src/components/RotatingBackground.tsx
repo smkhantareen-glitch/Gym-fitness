@@ -53,82 +53,82 @@ export const RotatingBackground: React.FC<RotatingBackgroundProps> = ({ variant 
     [isDesktop, builtIn, customBackgrounds]
   );
 
-  // Double-buffered A/B crossfade slots so the incoming photo is always fully decoded before fading in
+  // Double-buffered A/B crossfade slots.
+  // On startup, ONLY load images[0] for the current viewport — never fetch the rest upfront.
   const [slotA, setSlotA] = useState<string | null>(() => images[0] ?? null);
-  const [slotB, setSlotB] = useState<string | null>(() => images[1] ?? null);
+  const [slotB, setSlotB] = useState<string | null>(null);
   const [activeSlot, setActiveSlot] = useState<'A' | 'B'>('A');
   const indexRef = useRef(0);
   const activeSlotRef = useRef<'A' | 'B'>('A');
 
-  // Reset cleanly whenever the image pool changes (e.g. desktop <-> mobile resize or custom upload)
+  // Reset cleanly whenever the viewport orientation pool changes (always starting at index 0)
   useEffect(() => {
     indexRef.current = 0;
     activeSlotRef.current = 'A';
     setSlotA(images[0] ?? null);
-    setSlotB(images[1] ?? null);
+    setSlotB(null);
     setActiveSlot('A');
-
-    // Eagerly preload the next image so the very first transition has zero flicker
-    if (images.length > 1) {
-      void preloadImage(images[1]);
-    }
   }, [images]);
 
-  // Smooth rotation interval with preloaded zero-flicker 2s crossfade
+  // Smart lazy rotation: preload ONLY the next single image 10s before the switch
   useEffect(() => {
     if (!bgSettings.enabled || images.length <= 1) return;
 
     let cancelled = false;
-    let timerId: number | null = null;
+    let preloadTimerId: number | null = null;
+    let switchTimerId: number | null = null;
     const intervalMs = bgSettings.intervalSeconds * 1000;
+    const preloadLeadMs = Math.min(10_000, Math.floor(intervalMs / 2));
+    const preloadDelayMs = Math.max(0, intervalMs - preloadLeadMs);
 
-    const advance = async () => {
-      if (cancelled || document.hidden) {
-        scheduleNext();
-        return;
-      }
-
+    const scheduleCycle = () => {
+      if (cancelled) return;
       const nextIndex = (indexRef.current + 1) % images.length;
       const nextUrl = images[nextIndex];
-      await preloadImage(nextUrl);
-      if (cancelled) return;
 
-      const incomingSlot: 'A' | 'B' = activeSlotRef.current === 'A' ? 'B' : 'A';
-      if (incomingSlot === 'A') {
-        setSlotA(nextUrl);
-      } else {
-        setSlotB(nextUrl);
-      }
-
-      // Let the DOM commit the incoming src before flipping opacity for a crisp crossfade
-      requestAnimationFrame(() => {
-        if (cancelled) return;
-        activeSlotRef.current = incomingSlot;
-        indexRef.current = nextIndex;
-        setActiveSlot(incomingSlot);
-
-        // Preload the following photo ahead of the next cycle
-        const followingUrl = images[(nextIndex + 1) % images.length];
-        if (followingUrl) {
-          void preloadImage(followingUrl);
+      // 1. Silently preload ONLY the single upcoming image 10 seconds before switching
+      preloadTimerId = window.setTimeout(() => {
+        if (!cancelled && !document.hidden && nextUrl) {
+          const preloader = new Image();
+          preloader.src = nextUrl;
         }
-      });
+      }, preloadDelayMs);
 
-      scheduleNext();
-    };
+      // 2. Crossfade cleanly when the rotation interval completes
+      switchTimerId = window.setTimeout(() => {
+        void (async () => {
+          if (cancelled || document.hidden) {
+            scheduleCycle();
+            return;
+          }
 
-    const scheduleNext = () => {
-      if (cancelled) return;
-      timerId = window.setTimeout(() => {
-        void advance();
+          await preloadImage(nextUrl);
+          if (cancelled) return;
+
+          const incomingSlot: 'A' | 'B' = activeSlotRef.current === 'A' ? 'B' : 'A';
+          if (incomingSlot === 'A') {
+            setSlotA(nextUrl);
+          } else {
+            setSlotB(nextUrl);
+          }
+
+          requestAnimationFrame(() => {
+            if (cancelled) return;
+            activeSlotRef.current = incomingSlot;
+            indexRef.current = nextIndex;
+            setActiveSlot(incomingSlot);
+            scheduleCycle();
+          });
+        })();
       }, intervalMs);
     };
 
-    scheduleNext();
+    scheduleCycle();
 
     return () => {
       cancelled = true;
-      if (timerId !== null) window.clearTimeout(timerId);
+      if (preloadTimerId !== null) window.clearTimeout(preloadTimerId);
+      if (switchTimerId !== null) window.clearTimeout(switchTimerId);
     };
   }, [bgSettings.enabled, bgSettings.intervalSeconds, images]);
 
