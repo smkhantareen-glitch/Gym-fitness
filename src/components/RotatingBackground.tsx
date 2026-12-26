@@ -140,14 +140,40 @@ export const RotatingBackground: React.FC<RotatingBackgroundProps> = ({ variant 
     variant === 'login' ? bgSettings.loginDarkness : bgSettings.appDarkness;
   const overlayAlpha = darknessPct / 100;
 
-  // Keep dark charcoal overlay on Login (always cinematic) and in dark app theme;
-  // in light app theme use a soft light veil so light-mode cards & text stay 100% readable.
-  const overlayColor =
-    variant === 'app' && theme === 'light'
-      ? `rgba(248, 250, 252, ${overlayAlpha})`
-      : `rgba(9, 9, 11, ${overlayAlpha})`;
+  // Directional gradient on Login (lighter over athlete, darker behind Login card);
+  // uniform ambient veil inside the app so all dashboards/tables stay high-contrast.
+  const overlayStyle: React.CSSProperties =
+    variant === 'login'
+      ? isDesktop
+        ? (() => {
+            const leftAlpha = Math.min(0.65, Math.max(0.12, (darknessPct - 40) / 100));
+            const rightAlpha = Math.min(0.92, Math.max(0.45, (darknessPct + 10) / 100));
+            const midAlpha = (leftAlpha + rightAlpha) / 2;
+            const edgeAlpha = Math.min(0.95, rightAlpha + 0.08);
+            return {
+              backgroundImage: `linear-gradient(to right, rgba(9, 9, 11, ${leftAlpha.toFixed(2)}) 0%, rgba(9, 9, 11, ${Math.min(0.7, leftAlpha * 1.15).toFixed(2)}) 32%, rgba(9, 9, 11, ${midAlpha.toFixed(2)}) 56%, rgba(9, 9, 11, ${rightAlpha.toFixed(2)}) 80%, rgba(9, 9, 11, ${edgeAlpha.toFixed(2)}) 100%)`,
+            };
+          })()
+        : (() => {
+            const topAlpha = Math.min(0.6, Math.max(0.1, (darknessPct - 45) / 100));
+            const bottomAlpha = Math.min(0.92, Math.max(0.45, (darknessPct + 10) / 100));
+            const midAlpha = (topAlpha + bottomAlpha) / 2;
+            const edgeAlpha = Math.min(0.95, bottomAlpha + 0.08);
+            return {
+              backgroundImage: `linear-gradient(to bottom, rgba(9, 9, 11, ${topAlpha.toFixed(2)}) 0%, rgba(9, 9, 11, ${Math.min(0.65, topAlpha * 1.2).toFixed(2)}) 30%, rgba(9, 9, 11, ${midAlpha.toFixed(2)}) 54%, rgba(9, 9, 11, ${bottomAlpha.toFixed(2)}) 78%, rgba(9, 9, 11, ${edgeAlpha.toFixed(2)}) 100%)`,
+            };
+          })()
+      : {
+          backgroundColor:
+            theme === 'light'
+              ? `rgba(248, 250, 252, ${overlayAlpha})`
+              : `rgba(9, 9, 11, ${overlayAlpha})`,
+        };
 
-  const imageBaseClass = `pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-top ${
+  const framingClass =
+    variant === 'login' ? 'object-cover object-top md:object-[25%_top]' : 'object-cover object-top';
+
+  const imageBaseClass = `pointer-events-none absolute inset-0 h-full w-full select-none ${framingClass} ${
     variant === 'app' ? 'scale-105' : ''
   } ${reducedMotion ? '' : 'transition-opacity duration-[2000ms] ease-in-out'}`;
 
@@ -181,7 +207,7 @@ export const RotatingBackground: React.FC<RotatingBackgroundProps> = ({ variant 
       {/* Controlled readability overlay */}
       <div
         className="absolute inset-0 transition-colors duration-300"
-        style={{ backgroundColor: overlayColor }}
+        style={overlayStyle}
       />
     </div>
   );

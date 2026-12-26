@@ -230,21 +230,27 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <div
-      className={`relative flex min-h-screen items-center justify-center px-4 py-8 ${
-        bgSettings.enabled ? 'bg-[#09090B]' : 'surface-canvas'
+      className={`relative flex min-h-screen px-4 ${
+        bgSettings.enabled
+          ? 'items-end justify-center bg-[#09090B] pt-40 pb-6 sm:pt-48 md:items-center md:justify-end md:py-8 md:pr-16 lg:pr-24'
+          : 'surface-canvas items-center justify-center py-8'
       }`}
     >
       <RotatingBackground variant="login" />
       <div
-        className={`motion-modal relative z-10 w-full max-w-md space-y-6 rounded-3xl p-7 shadow-2xl ${
+        className={`motion-modal relative z-10 w-full max-w-md rounded-3xl shadow-2xl ${
           bgSettings.enabled
-            ? 'dark border border-white/[0.12] bg-[#111114]/82 text-[#F4F4F5] backdrop-blur-xl'
-            : 'surface-card'
+            ? 'dark space-y-4 border border-zinc-800/80 bg-zinc-950/75 p-5 text-[#F4F4F5] backdrop-blur-md md:space-y-6 md:bg-zinc-950/80 md:p-7'
+            : 'surface-card space-y-6 p-7'
         }`}
       >
         {/* Brand Logo */}
         <div className="text-center">
-          <div className="mx-auto mb-3.5 h-14 w-14 overflow-hidden rounded-full border-0 bg-transparent p-0">
+          <div
+            className={`mx-auto overflow-hidden rounded-full border-0 bg-transparent p-0 ${
+              bgSettings.enabled ? 'mb-2.5 h-12 w-12 md:mb-3.5 md:h-14 md:w-14' : 'mb-3.5 h-14 w-14'
+            }`}
+          >
             <SecureImage
               src={branding.logo_url}
               alt={branding.gym_name}
