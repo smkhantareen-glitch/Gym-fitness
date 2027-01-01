@@ -261,9 +261,10 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
                   }}
                   title={
                     isNewMember
-                      ? `Sequential ID locked automatically (starts from ${
-                          section === 'gym' ? `GYM-${SECTION_MEMBER_CODE_FLOORS.gym}` : `${section.toUpperCase()}-1`
-                        })`
+                      ? `Sequential ID locked automatically (starts from ${generateMemberCode(
+                          section,
+                          SECTION_MEMBER_CODE_FLOORS[section]
+                        )})`
                       : undefined
                   }
                   className={`w-full rounded-xl border px-3 py-2 pr-8 font-mono text-sm uppercase ${
@@ -284,9 +285,10 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
               </div>
               {isNewMember && (
                 <p className="mt-1 text-[10px] text-zinc-500 dark:text-[#A1A1AA]">
-                  {section === 'gym'
-                    ? 'Locked sequential ID (GYM-2046+)'
-                    : 'Locked sequential ID (auto-increments)'}
+                  {`Locked sequential ID (${generateMemberCode(
+                    section,
+                    SECTION_MEMBER_CODE_FLOORS[section]
+                  )}+)`}
                 </p>
               )}
             </div>

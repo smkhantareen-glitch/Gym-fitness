@@ -527,12 +527,17 @@ describe('Sequential Locked Member Code Assignment (GYM-2046+)', () => {
     ).toBe('GYM-2049');
   });
 
-  it('increments Boxing and Karate sequentially without random jumps', () => {
-    expect(computeNextSequentialMemberCode('boxing', [])).toBe('BOX-1');
-    expect(computeNextSequentialMemberCode('boxing', ['BOX-1', 'BOX-2', 'BOX-7392'])).toBe(
-      'BOX-3'
+  it('starts Boxing strictly at BOX-205+ and increments Karate sequentially without random jumps', () => {
+    expect(computeNextSequentialMemberCode('boxing', [])).toBe('BOX-205');
+    expect(computeNextSequentialMemberCode('boxing', ['BOX-1', 'BOX-204', 'BOX-7392'])).toBe(
+      'BOX-205'
     );
-    expect(computeNextSequentialMemberCode('boxing', ['BOX-1001', 'BOX-1002'])).toBe('BOX-1003');
+    expect(
+      computeNextSequentialMemberCode('boxing', ['BOX-204', 'BOX-205', 'BOX-206', 'BOX-7392'])
+    ).toBe('BOX-207');
+    expect(computeNextSequentialMemberCode('boxing', ['BOX-205', 'BOX-207', 'BOX-7392'])).toBe(
+      'BOX-208'
+    );
     expect(computeNextSequentialMemberCode('karate', ['KAR-1', 'KAR-2', 'KAR-3'])).toBe('KAR-4');
   });
 });

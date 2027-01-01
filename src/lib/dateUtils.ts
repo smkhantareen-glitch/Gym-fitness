@@ -286,12 +286,13 @@ export function generateReceiptNo(prefix: 'FEE' | 'POS' = 'FEE'): string {
 
 /**
  * Minimum sequential starting IDs per section.
- * Gym starts strictly at GYM-2046 (continuing from legacy IDs 1..2045) and
- * always increments sequentially without ever dropping below 2046.
+ * - Gym starts strictly at GYM-2046 (continuing from legacy IDs 1..2045).
+ * - Boxing starts strictly at BOX-205 (continuing from legacy IDs 1..204).
+ * Both always increment sequentially without ever dropping below their floor.
  */
 export const SECTION_MEMBER_CODE_FLOORS: Record<Section, number> = {
   gym: 2046,
-  boxing: 1,
+  boxing: 205,
   karate: 1,
 };
 
