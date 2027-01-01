@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDaysISO,
   computeMembershipRenewal,
+  computeNextSequentialMemberCode,
   computeRestoredMemberStatus,
   computeUnfreezeExtension,
   diffDaysISO,
@@ -493,5 +494,45 @@ describe('Friendly Auth Error Mapping (Zero Tech Jargon)', () => {
       'data:image/jpeg;base64,MOBILE',
       'data:image/jpeg;base64,BOTH',
     ]);
+  });
+});
+
+describe('Sequential Locked Member Code Assignment (GYM-2046+)', () => {
+  it('starts Gym strictly at GYM-2046 when empty or only legacy IDs 1..2045 exist', () => {
+    expect(computeNextSequentialMemberCode('gym', [])).toBe('GYM-2046');
+    expect(computeNextSequentialMemberCode('gym', ['GYM-1', 'GYM-1331', 'GYM-2045'])).toBe(
+      'GYM-2046'
+    );
+  });
+
+  it('ignores old stray random 4-digit Gym IDs and increments sequentially from GYM-2046', () => {
+    // Even if old random IDs like GYM-5123 / GYM-8472 exist from earlier, Gym starts at GYM-2046
+    expect(
+      computeNextSequentialMemberCode('gym', ['GYM-1', 'GYM-2045', 'GYM-5123', 'GYM-8472'])
+    ).toBe('GYM-2046');
+
+    // Advances sequentially once 2046+ exist
+    expect(
+      computeNextSequentialMemberCode('gym', [
+        'GYM-2045',
+        'GYM-2046',
+        'GYM-2047',
+        'GYM-8472',
+      ])
+    ).toBe('GYM-2048');
+
+    // Never reuses a deleted middle sequential ID (2047 deleted while 2048 exists -> 2049)
+    expect(
+      computeNextSequentialMemberCode('gym', ['GYM-2046', 'GYM-2048', 'GYM-8472'])
+    ).toBe('GYM-2049');
+  });
+
+  it('increments Boxing and Karate sequentially without random jumps', () => {
+    expect(computeNextSequentialMemberCode('boxing', [])).toBe('BOX-1');
+    expect(computeNextSequentialMemberCode('boxing', ['BOX-1', 'BOX-2', 'BOX-7392'])).toBe(
+      'BOX-3'
+    );
+    expect(computeNextSequentialMemberCode('boxing', ['BOX-1001', 'BOX-1002'])).toBe('BOX-1003');
+    expect(computeNextSequentialMemberCode('karate', ['KAR-1', 'KAR-2', 'KAR-3'])).toBe('KAR-4');
   });
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, X } from 'lucide-react';
+import { Loader2, Lock, Save, X } from 'lucide-react';
 import { ModalPortal } from '@/components/ModalPortal';
 import { PhotoCapture } from '@/components/PhotoCapture';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,11 +10,12 @@ import {
   generateMemberCode,
   normalizeCurrencySymbol,
   parseCleanNumberInput,
+  SECTION_MEMBER_CODE_FLOORS,
   todayISO,
 } from '@/lib/dateUtils';
 import type { CompressedPhotoResult } from '@/lib/imageCompression';
 import { uploadMemberPhoto } from '@/lib/supabase';
-import { fetchPlans, saveMember } from '@/services/dataService';
+import { fetchNextMemberCode, fetchPlans, saveMember } from '@/services/dataService';
 import type { Member, Plan, Section } from '@/types/database';
 
 interface MemberFormModalProps {
@@ -28,10 +29,12 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
   const { branding } = useBranding();
   const cur = normalizeCurrencySymbol(branding.currency_symbol);
 
+  const isNewMember = !member;
   const [section, setSection] = useState<Section>(member?.section || writableSection);
   const [memberCode, setMemberCode] = useState(
     member?.member_code || generateMemberCode(member?.section || writableSection)
   );
+  const [loadingCode, setLoadingCode] = useState(isNewMember);
   const [fullName, setFullName] = useState(member?.full_name || '');
   const [fatherName, setFatherName] = useState(member?.father_name || '');
   const [phone, setPhone] = useState(member?.phone || '');
@@ -54,6 +57,22 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
   const [capturedPhoto, setCapturedPhoto] = useState<CompressedPhotoResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isNewMember) return;
+    let active = true;
+    setLoadingCode(true);
+    void fetchNextMemberCode(section)
+      .then((nextCode) => {
+        if (active) setMemberCode(nextCode);
+      })
+      .finally(() => {
+        if (active) setLoadingCode(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isNewMember, section]);
 
   useEffect(() => {
     void fetchPlans(section).then((list) => {
@@ -104,48 +123,59 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
 
     setSaving(true);
     try {
+      // Re-confirm the latest sequential code for new members so concurrent desks never collide
+      const finalMemberCode = isNewMember
+        ? await fetchNextMemberCode(section)
+        : memberCode.trim().toUpperCase();
+      if (isNewMember) {
+        setMemberCode(finalMemberCode);
+      }
+
       let photoUrl = member?.photo_url || null;
       if (capturedPhoto) {
         photoUrl = await uploadMemberPhoto(
           capturedPhoto.blob,
           capturedPhoto.dataUrl,
           section,
-          memberCode.trim()
+          finalMemberCode
         );
       }
 
       const chosenPlan = plans.find((p) => p.id === planId);
-      const saved = await saveMember({
-        id: member?.id,
-        client_sync_id: member?.client_sync_id,
-        member_code: memberCode.trim().toUpperCase(),
-        section,
-        full_name: fullName.trim(),
-        father_name: fatherName.trim() || null,
-        phone: phone.trim() || null,
-        email: email.trim() || null,
-        gender,
-        dob: dob || null,
-        address: address.trim() || null,
-        emergency_contact: emergencyContact.trim() || null,
-        photo_url: photoUrl,
-        status: member?.status || (endDate >= todayISO() ? 'active' : 'expired'),
-        current_plan_id: chosenPlan?.id || member?.current_plan_id || null,
-        plan_name: chosenPlan?.name || member?.plan_name || null,
-        join_date: member?.join_date || startDate,
-        start_date: startDate,
-        end_date: endDate,
-        frozen_at: member?.frozen_at || null,
-        frozen_days: member?.frozen_days || 0,
-        freeze_reason: member?.freeze_reason || null,
-        monthly_fee: member?.monthly_fee ?? null,
-        payment_status: member?.payment_status ?? null,
-        total_fee: Number(totalFee) || 0,
-        paid_amount: Number(paidAmount) || 0,
-        due_amount: dueAmount,
-        has_pt_addon: hasPtAddon,
-        notes: notes.trim() || null,
-      });
+      const saved = await saveMember(
+        {
+          id: member?.id,
+          client_sync_id: member?.client_sync_id,
+          member_code: finalMemberCode,
+          section,
+          full_name: fullName.trim(),
+          father_name: fatherName.trim() || null,
+          phone: phone.trim() || null,
+          email: email.trim() || null,
+          gender,
+          dob: dob || null,
+          address: address.trim() || null,
+          emergency_contact: emergencyContact.trim() || null,
+          photo_url: photoUrl,
+          status: member?.status || (endDate >= todayISO() ? 'active' : 'expired'),
+          current_plan_id: chosenPlan?.id || member?.current_plan_id || null,
+          plan_name: chosenPlan?.name || member?.plan_name || null,
+          join_date: member?.join_date || startDate,
+          start_date: startDate,
+          end_date: endDate,
+          frozen_at: member?.frozen_at || null,
+          frozen_days: member?.frozen_days || 0,
+          freeze_reason: member?.freeze_reason || null,
+          monthly_fee: member?.monthly_fee ?? null,
+          payment_status: member?.payment_status ?? null,
+          total_fee: Number(totalFee) || 0,
+          paid_amount: Number(paidAmount) || 0,
+          due_amount: dueAmount,
+          has_pt_addon: hasPtAddon,
+          notes: notes.trim() || null,
+        },
+        { autoAssignSequentialCode: isNewMember }
+      );
 
       onSaved(saved);
     } catch (err) {
@@ -198,7 +228,6 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
                 onChange={(e) => {
                   const sec = e.target.value as Section;
                   setSection(sec);
-                  if (!member) setMemberCode(generateMemberCode(sec));
                   setPlanId('');
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
@@ -209,16 +238,57 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Member Code *
-              </label>
-              <input
-                type="text"
-                required
-                value={memberCode}
-                onChange={(e) => setMemberCode(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm uppercase dark:border-slate-700 dark:bg-slate-800"
-              />
+              <div className="mb-1 flex items-center justify-between gap-1">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Member Code *
+                </label>
+                {isNewMember && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                    <Lock className="h-2.5 w-2.5" />
+                    Auto-Locked
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  readOnly={isNewMember}
+                  tabIndex={isNewMember ? -1 : 0}
+                  value={loadingCode ? 'Loading...' : memberCode}
+                  onChange={(e) => {
+                    if (!isNewMember) setMemberCode(e.target.value);
+                  }}
+                  title={
+                    isNewMember
+                      ? `Sequential ID locked automatically (starts from ${
+                          section === 'gym' ? `GYM-${SECTION_MEMBER_CODE_FLOORS.gym}` : `${section.toUpperCase()}-1`
+                        })`
+                      : undefined
+                  }
+                  className={`w-full rounded-xl border px-3 py-2 pr-8 font-mono text-sm uppercase ${
+                    isNewMember
+                      ? 'cursor-not-allowed border-amber-500/35 bg-zinc-100 font-bold text-zinc-900 select-all focus:outline-none dark:bg-[#18181B] dark:text-amber-300'
+                      : 'border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800'
+                  }`}
+                />
+                {isNewMember && (
+                  <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-amber-500">
+                    {loadingCode ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                )}
+              </div>
+              {isNewMember && (
+                <p className="mt-1 text-[10px] text-zinc-500 dark:text-[#A1A1AA]">
+                  {section === 'gym'
+                    ? 'Locked sequential ID (GYM-2046+)'
+                    : 'Locked sequential ID (auto-increments)'}
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -491,7 +561,7 @@ export const MemberFormModal: React.FC<MemberFormModalProps> = ({ member, onClos
           <button
             type="submit"
             form="member-form-modal"
-            disabled={saving}
+            disabled={saving || loadingCode}
             className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold transition disabled:opacity-60"
           >
             <Save className="h-4 w-4" />

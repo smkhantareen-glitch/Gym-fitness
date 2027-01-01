@@ -3,6 +3,7 @@ import { deleteMemberPhotos, isSupabaseConfigured, supabase } from '@/lib/supaba
 import {
   addDaysISO,
   computeMembershipRenewal,
+  computeNextSequentialMemberCode,
   computeRestoredMemberStatus,
   computeUnfreezeExtension,
   generateReceiptNo,
@@ -257,15 +258,51 @@ export async function fetchMembersPage({
   };
 }
 
+/**
+ * Computes the next sequential member code for a section by combining live Supabase
+ * `member_code` values (when online) with local Dexie cached/offline members.
+ * Gym strictly starts at GYM-2046 and increments sequentially.
+ */
+export async function fetchNextMemberCode(section: Section): Promise<string> {
+  const codes = new Set<string>();
+
+  // Always include local Dexie members (covers offline-created & unsynced rows)
+  const localRows = await db.members.where('section').equals(section).toArray();
+  for (const row of localRows) {
+    if (row.member_code) codes.add(row.member_code);
+  }
+
+  // Merge live Supabase member codes when online (paginated lightweight single-column fetch)
+  if (canUseRemote() && supabase) {
+    const pageSize = 1000;
+    for (let offset = 0; offset < 20000; offset += pageSize) {
+      const { data, error } = await supabase
+        .from('members')
+        .select('member_code')
+        .eq('section', section)
+        .range(offset, offset + pageSize - 1);
+      if (error || !data || data.length === 0) break;
+      for (const row of data as Array<{ member_code?: string | null }>) {
+        if (row.member_code) codes.add(row.member_code);
+      }
+      if (data.length < pageSize) break;
+    }
+  }
+
+  return computeNextSequentialMemberCode(section, codes);
+}
+
 export async function saveMember(
   input: Omit<Member, 'id' | 'client_sync_id' | 'created_at' | 'updated_at'> & {
     id?: string;
     client_sync_id?: string;
-  }
+  },
+  options?: { autoAssignSequentialCode?: boolean }
 ): Promise<Member> {
   const now = new Date().toISOString();
+  const isNewMember = !input.id;
   const existing = input.id ? await db.members.get(input.id) : undefined;
-  const member: Member = {
+  let member: Member = {
     ...input,
     id: input.id || uuidv4(),
     client_sync_id: input.client_sync_id || existing?.client_sync_id || uuidv4(),
@@ -273,16 +310,50 @@ export async function saveMember(
     updated_at: now,
   };
 
-  await db.members.put(member);
-
   if (canUseRemote() && supabase) {
-    const { error } = await supabase.from('members').upsert(member, {
-      onConflict: 'client_sync_id',
-    });
-    if (error) {
+    const maxAttempts = isNewMember && options?.autoAssignSequentialCode ? 4 : 1;
+    let savedRemotely = false;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const { error } = await supabase.from('members').upsert(member, {
+        onConflict: 'client_sync_id',
+      });
+
+      if (!error) {
+        savedRemotely = true;
+        break;
+      }
+
+      // If another reception desk grabbed the same sequential member_code simultaneously,
+      // fetch the next available sequential code and retry cleanly.
+      const isCodeCollision =
+        isNewMember &&
+        options?.autoAssignSequentialCode &&
+        (error.code === '23505' || /member_code/i.test(error.message || ''));
+
+      if (isCodeCollision && attempt < maxAttempts - 1) {
+        const nextCode = await fetchNextMemberCode(member.section);
+        member = {
+          ...member,
+          member_code: nextCode,
+          updated_at: new Date().toISOString(),
+        };
+        continue;
+      }
+
+      await db.members.put(member);
       await enqueueSyncAction('member', member.client_sync_id, member as unknown as Record<string, unknown>);
+      return member;
     }
-  } else if (isSupabaseConfigured) {
+
+    if (savedRemotely) {
+      await db.members.put(member);
+      return member;
+    }
+  }
+
+  await db.members.put(member);
+  if (isSupabaseConfigured) {
     await enqueueSyncAction('member', member.client_sync_id, member as unknown as Record<string, unknown>);
   }
 

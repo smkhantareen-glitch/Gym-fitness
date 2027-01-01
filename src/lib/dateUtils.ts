@@ -284,10 +284,88 @@ export function generateReceiptNo(prefix: 'FEE' | 'POS' = 'FEE'): string {
   return `${prefix}-${ym}-${rand}`;
 }
 
+/**
+ * Minimum sequential starting IDs per section.
+ * Gym starts strictly at GYM-2046 (continuing from legacy IDs 1..2045) and
+ * always increments sequentially without ever dropping below 2046.
+ */
+export const SECTION_MEMBER_CODE_FLOORS: Record<Section, number> = {
+  gym: 2046,
+  boxing: 1,
+  karate: 1,
+};
+
+const MAX_SEQUENTIAL_GAP = 50;
+
+/**
+ * Computes the next sequential member code for a section given all existing codes.
+ *
+ * - Gym is anchored at floor 2046 (`GYM-2046`, `GYM-2047`, `GYM-2048`, ...).
+ * - Walks forward through the active sequential run (tolerating small gaps from
+ *   deleted records up to `MAX_SEQUENTIAL_GAP`, so deleted IDs are never reused
+ *   once higher sequential IDs exist, while stray legacy random 4-digit codes like
+ *   `GYM-8472` do not hijack the sequence from 2046).
+ * - Always guarantees the returned code is not already in `existingCodes`.
+ */
+export function computeNextSequentialMemberCode(
+  section: Section,
+  existingCodes: Iterable<string>
+): string {
+  const prefix = SECTION_META[section].prefix;
+  const floor = SECTION_MEMBER_CODE_FLOORS[section];
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`, 'i');
+
+  const usedNumbers = new Set<number>();
+  for (const raw of existingCodes) {
+    if (!raw) continue;
+    const match = raw.trim().match(pattern);
+    if (!match) continue;
+    const parsed = Number.parseInt(match[1], 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      usedNumbers.add(parsed);
+    }
+  }
+
+  const sortedAtOrAboveFloor = Array.from(usedNumbers)
+    .filter((n) => n >= floor)
+    .sort((a, b) => a - b);
+
+  let nextNumber = floor;
+
+  if (sortedAtOrAboveFloor.length > 0) {
+    // For sections with floor=1 (Boxing/Karate) that start at e.g. 1001 in demo/custom rosters,
+    // follow the lowest existing cluster if nothing exists near 1.
+    // For Gym (floor=2046), ALWAYS anchor strictly at 2046 so old random IDs like 8472 never hijack it.
+    let anchor = floor;
+    if (floor === 1 && sortedAtOrAboveFloor[0] > floor + MAX_SEQUENTIAL_GAP) {
+      anchor = sortedAtOrAboveFloor[0];
+    }
+
+    let frontier = anchor - 1;
+    for (const num of sortedAtOrAboveFloor) {
+      if (num < anchor) continue;
+      if (num <= frontier + MAX_SEQUENTIAL_GAP) {
+        frontier = num;
+      } else {
+        break;
+      }
+    }
+
+    nextNumber = Math.max(floor, frontier + 1);
+  }
+
+  // Final collision guarantee (even if sequence eventually reaches an old stray random ID)
+  while (usedNumbers.has(nextNumber)) {
+    nextNumber++;
+  }
+
+  return `${prefix}-${nextNumber}`;
+}
+
 export function generateMemberCode(section: Section, seqHint?: number): string {
   const prefix = SECTION_META[section].prefix;
-  const num = seqHint ?? Math.floor(1000 + Math.random() * 9000);
-  return `${prefix}-${String(num).padStart(4, '0')}`;
+  const num = seqHint ?? SECTION_MEMBER_CODE_FLOORS[section];
+  return `${prefix}-${num}`;
 }
 
 export function normalizePhone(phone: string): string {
